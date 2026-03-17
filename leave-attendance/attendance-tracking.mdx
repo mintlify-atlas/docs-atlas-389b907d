@@ -1,0 +1,140 @@
+---
+title: 'Attendance tracking'
+description: 'Mark attendance manually, automatically from employee check-ins, or via bulk upload. Regularize records with Attendance Requests and review the Monthly Attendance Sheet.'
+keywords: ['attendance', 'employee checkin', 'attendance request', 'auto attendance', 'monthly attendance sheet', 'frappe hr']
+---
+
+Frappe HR tracks attendance at a daily level through the **Attendance** doctype. Each record stores the employee, date, status, shift, and check-in/check-out times. You can create attendance records manually, generate them automatically from Employee Check-in logs, or upload them in bulk.
+
+## Attendance statuses
+
+The `status` field on an Attendance record accepts the following values:
+
+| Status | Meaning |
+|---|---|
+| `Present` | Employee was present for the full working period. |
+| `Absent` | Employee did not attend. |
+| `On Leave` | Employee was on approved leave (links to a Leave Application). |
+| `Half Day` | Employee was present for half the working period. |
+| `Work From Home` | Employee worked remotely. |
+
+When `status` is `On Leave` or `Half Day`, the `leave_type` field becomes mandatory and is linked automatically when a Leave Application drives the attendance record.
+
+## Marking attendance manually
+
+Go to **HR > Attendance > Attendance > New**.
+
+Fill in:
+- `employee`
+- `attendance_date`
+- `status`
+- `leave_type` (required for On Leave and Half Day)
+- `shift` (optional — links to a Shift Type)
+
+Save and submit the record. Only HR Users and HR Managers can create and submit attendance records directly.
+
+<Note>
+  Employees can view their own attendance records but cannot create or submit them directly. Use Attendance Requests (below) for employee-initiated regularization.
+</Note>
+
+## Bulk upload
+
+You can import attendance records from a CSV or Excel file using the standard Frappe **Data Import** tool.
+
+1. Go to **Settings > Data Import**.
+2. Select **Attendance** as the document type.
+3. Download the template, fill in the required columns (`employee`, `attendance_date`, `status`), and upload.
+
+The `allow_import` flag is enabled on the Attendance doctype, so the import option is available out of the box.
+
+## Employee Check-in
+
+Employee Check-in records individual IN/OUT log entries from biometric devices, the Frappe HR mobile app, or manual entry. These logs are the raw material for auto-attendance processing in shift-based workflows.
+
+Go to **HR > Attendance > Employee Checkin > New**.
+
+| Field | Description |
+|---|---|
+| `employee` | The employee logging in or out. |
+| `log_type` | `IN` or `OUT`. Leave blank if the shift uses alternating entry mode. |
+| `time` | Datetime of the check-in event. Defaults to now. |
+| `device_id` | Optional identifier for the biometric device or mobile location. |
+| `skip_auto_attendance` | Check to exclude this log from auto-attendance processing. |
+| `latitude` / `longitude` | GPS coordinates captured from the mobile app. |
+| `geolocation` | Full geolocation field (read-only, populated from the mobile app). |
+
+The `shift`, `shift_start`, `shift_end`, `shift_actual_start`, and `shift_actual_end` fields are populated automatically by the system when a shift is resolved for the log's timestamp. The `attendance` field is set once auto-attendance marks an Attendance record from this log.
+
+<Tip>
+  To capture geolocation during check-in, employees use the **Fetch Geolocation** button in the mobile app or the HR portal. The `latitude` and `longitude` fields are stored alongside the geolocation map.
+</Tip>
+
+### Integration with auto-attendance
+
+Employee Check-in records are processed by the **Shift Type** auto-attendance engine. See the [Shifts](/leave-attendance/shifts) page for how check-ins are converted into Attendance records.
+
+## Attendance Request
+
+An Attendance Request allows an employee to regularize their attendance for past dates — for example, to mark days they worked from home or were on duty travel as Present rather than Absent.
+
+Go to **HR > Attendance > Attendance Request > New** (employees can also access this from their HR portal).
+
+| Field | Description |
+|---|---|
+| `employee` | The employee submitting the request. |
+| `from_date` / `to_date` | The date range to regularize. |
+| `reason` | `Work From Home` or `On Duty`. |
+| `explanation` | Free-text explanation. |
+| `half_day` | Check for a half-day request. Requires `half_day_date`. |
+| `include_holidays` | Include holidays within the date range in the regularization. |
+| `shift` | Optional — link to a Shift Type. Note: this does not overwrite the shift in existing attendance records. |
+
+<Steps>
+  <Step title="Employee submits the request">
+    The employee creates and submits the Attendance Request. Submission triggers attendance creation.
+  </Step>
+
+  <Step title="Attendance records are created or updated">
+    On submission, Frappe HR creates Attendance records for each date in the range (excluding holidays unless `include_holidays` is checked). The `attendance_request` field on each Attendance record links back to this request.
+  </Step>
+
+  <Step title="Cancel to reverse">
+    Cancelling the Attendance Request cancels the linked Attendance records.
+  </Step>
+</Steps>
+
+<Warning>
+  Attendance Requests do not go through a separate approval workflow by default. The request is effective immediately on submission. If you need approval, implement a custom workflow on the Attendance Request doctype.
+</Warning>
+
+## Attendance fields reference
+
+| Field | Type | Description |
+|---|---|---|
+| `employee` | Link | Employee. Required. |
+| `attendance_date` | Date | The date of attendance. Required. |
+| `status` | Select | Present / Absent / On Leave / Half Day / Work From Home. Required. |
+| `leave_type` | Link | Required when status is On Leave or Half Day. |
+| `leave_application` | Link | Auto-linked when driven by a Leave Application. |
+| `shift` | Link | Shift Type for this attendance record. |
+| `in_time` | Datetime | Check-in time (populated from check-ins when shift is set). |
+| `out_time` | Datetime | Check-out time (populated from check-ins when shift is set). |
+| `working_hours` | Float | Calculated total working hours. |
+| `late_entry` | Check | Set by auto-attendance when employee checked in late. |
+| `early_exit` | Check | Set by auto-attendance when employee checked out early. |
+| `attendance_request` | Link | Linked Attendance Request if this record was created by one. |
+| `half_day_status` | Select | Status for the other half when status is Half Day: Present or Absent. |
+
+## Monthly Attendance Sheet
+
+The **Monthly Attendance Sheet** report gives a calendar-grid view of attendance for all employees in a month.
+
+Go to **HR > Reports > Monthly Attendance Sheet**.
+
+Filters:
+- **Month** and **Year**
+- **Company**
+- **Employee** (optional, for individual view)
+- **Department** (optional)
+
+The report displays one row per employee with daily status codes across the columns. It is useful for payroll review and HR audits.

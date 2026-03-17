@@ -1,0 +1,235 @@
+---
+title: "Taxation"
+description: "Configure income tax slabs, run tax calculations over a payroll period, manage employee tax exemption declarations and proof submissions, and handle India-specific HRA exemption and marginal relief."
+keywords: ["income tax", "tax slab", "payroll period", "tax exemption declaration", "proof submission", "HRA exemption", "marginal relief", "India payroll"]
+---
+
+Frappe HR calculates income tax by projecting an employee's annual taxable income at each payroll cycle and spreading the resulting tax liability evenly across remaining cycles. This approach re-computes tax every period to account for changes in earnings, declared exemptions, and additional income.
+
+## Payroll period
+
+A Payroll Period (`payroll_period`) defines the tax year boundary for a company. Income tax calculation, cumulative tax tracking, and exemption declarations are all scoped to the payroll period.
+
+### Creating a payroll period
+
+Go to **Payroll > Payroll Period > New**. Set:
+
+| Field | Description |
+|-------|-------------|
+| `company` | Company this period belongs to |
+| `start_date` | First day of the tax year (e.g., `2025-04-01` for India) |
+| `end_date` | Last day of the tax year (e.g., `2026-03-31`) |
+
+The `periods` child table auto-populates with monthly/cycle sub-periods. The `get_period_factor()` utility uses these sub-periods to calculate how many payroll cycles remain in the year, which drives the tax amortization formula.
+
+<Note>
+  You must create a Payroll Period before processing payroll if you want income tax to be calculated. Without a period, the salary slip skips tax slab computation.
+</Note>
+
+## Income Tax Slab
+
+An Income Tax Slab (`income_tax_slab`) defines the progressive tax brackets for a company. It is a submittable document.
+
+### Creating an Income Tax Slab
+
+<Steps>
+  <Step title="Open Income Tax Slab">
+    Go to **Payroll > Income Tax Slab > New** and give it a name.
+  </Step>
+  <Step title="Set effective date and company">
+    Set **Effective From** and optionally scope to a **Company**. The tax engine selects the slab with the most recent `effective_from` date that does not exceed the salary slip's start date.
+  </Step>
+  <Step title="Configure exemption settings">
+    - **Allow Tax Exemption** — when enabled, the system factors in the employee's Employee Tax Exemption Declaration when computing taxable income.
+    - **Standard Tax Exemption Amount** — a fixed annual deduction applied before tax calculation (equivalent to the standard deduction in Indian tax law).
+    - **Taxable Income Relief Threshold Limit** — if annual taxable income does not exceed this amount, no tax is levied (zero-tax threshold).
+  </Step>
+  <Step title="Add taxable salary slabs">
+    In the **Taxable Salary Slabs** table, add rows with **From**, **To**, and **Percent Deduction** to define the progressive brackets.
+
+    Example (simplified India new regime FY 2025-26):
+
+    | From | To | Rate |
+    |------|----|------|
+    | 0 | 400,000 | 0% |
+    | 400,000 | 800,000 | 5% |
+    | 800,000 | 1,200,000 | 10% |
+    | 1,200,000 | 1,600,000 | 15% |
+    | 1,600,000 | 2,000,000 | 20% |
+    | 2,000,000 | 2,400,000 | 25% |
+    | 2,400,000 | — | 30% |
+  </Step>
+  <Step title="Add surcharges (optional)">
+    Use **Other Taxes and Charges** to configure surcharges or cess as a percentage of the base tax amount.
+  </Step>
+  <Step title="Submit the slab">
+    Submit. Link this slab on the Salary Structure Assignment for each employee.
+  </Step>
+</Steps>
+
+### Linking the slab to an employee
+
+The Income Tax Slab is not set on the Salary Structure itself — it is set per-employee on the **Salary Structure Assignment** in the `income_tax_slab` field. This lets you assign different slabs to different employees based on their tax regime choice (e.g., old vs. new regime in India).
+
+## How tax is calculated
+
+At each payroll cycle, `compute_taxable_earnings_for_year()` in `salary_slip.py` builds an annual tax projection:
+
+1. **Previous taxable earnings** — sum of taxable earnings from all submitted salary slips since payroll period start up to the current slip's start date.
+2. **Current structured taxable earnings** — taxable earnings computed for this slip based on actual payment days.
+3. **Future structured taxable earnings** — current-cycle structured earnings × remaining sub-periods.
+4. **Current additional earnings** — taxable Additional Salary amounts in this cycle.
+5. **Other income** — from Employee Other Income records for this period.
+6. **Total exemption amount** — declared exemptions (if `allow_tax_exemption` is enabled on the slab), plus the standard tax exemption.
+
+The total annual taxable income is:
+
+```
+total_taxable_earnings =
+    previous_taxable_earnings
+    + current_structured_taxable_earnings
+    + future_structured_taxable_earnings
+    + current_additional_earnings
+    + other_incomes
+    - total_exemption_amount
+```
+
+The applicable tax is computed from the slab brackets, then reduced by taxes already deducted in prior cycles, and spread across remaining cycles.
+
+## Employee Tax Exemption Declaration
+
+An Employee Tax Exemption Declaration (`employee_tax_exemption_declaration`) lets employees declare investments and expenses that reduce taxable income (e.g., Section 80C, 80D, HRA in India).
+
+### Creating a declaration
+
+<Steps>
+  <Step title="Open Employee Tax Exemption Declaration">
+    Employees can create this themselves (they have full CRUD access via the Employee role), or HR can create it for them. Go to **Payroll > Employee Tax Exemption Declaration > New**.
+  </Step>
+  <Step title="Select employee and payroll period">
+    Choose the **Employee** and **Payroll Period**. Only one active (submitted) declaration per employee per payroll period is used.
+  </Step>
+  <Step title="Add declarations">
+    In the **Declarations** table, select a **Tax Exemption Sub Category** and enter the **Declared Amount**. The category's parent **Tax Exemption Category** carries a maximum exemption limit.
+
+    The `total_exemption_amount` is auto-calculated as the lesser of total declared amounts and the applicable category limits.
+  </Step>
+  <Step title="Submit">
+    Submit the declaration. The tax engine reads it during salary slip computation via `get_total_exemption_amount()`.
+  </Step>
+</Steps>
+
+<Tip>
+  The Income Tax Slab must have **Allow Tax Exemption** enabled for declarations to affect tax calculations. If the slab does not allow exemptions, declared amounts are ignored.
+</Tip>
+
+## Employee Tax Exemption Proof Submission
+
+At year-end, employees must submit documentary proof for their declared exemptions. The Proof Submission document validates actual amounts against declarations.
+
+### Submitting proof
+
+<Steps>
+  <Step title="Open Employee Tax Exemption Proof Submission">
+    Go to **Payroll > Employee Tax Exemption Proof Submission > New**.
+  </Step>
+  <Step title="Select employee and payroll period">
+    Choose the **Employee**, **Submission Date**, and **Payroll Period**.
+  </Step>
+  <Step title="Enter actual amounts">
+    In the **Tax Exemption Proofs** table, enter the **Actual Amount** for each exemption sub-category. The `total_actual_amount` and `exemption_amount` (capped by category limits) are computed automatically.
+  </Step>
+  <Step title="Attach documents">
+    Upload supporting documents (rent receipts, insurance certificates, etc.) in the **Attachments** field.
+  </Step>
+  <Step title="Submit">
+    Submit the proof. The tax engine uses the proof submission amounts when computing tax for the last payroll cycle of the period.
+  </Step>
+</Steps>
+
+### Handling unsubmitted proofs
+
+If an employee has not submitted proof by the last payroll cycle, the Payroll Entry field **Deduct Tax for Unsubmitted Tax Exemption Proof** (or the same field on the Salary Slip) forces full tax deduction ignoring any declarations:
+
+```python
+# salary_slip.py — at period end
+if self.payroll_period.end_date <= getdate(self.end_date):
+    self.deduct_tax_for_unsubmitted_tax_exemption_proof = 1
+```
+
+You can also enable this flag manually on the Payroll Entry to force full tax across all employees in the batch.
+
+## Employee Other Income
+
+Employee Other Income (`employee_other_income`) captures taxable income from sources outside the salary — rental income, interest, capital gains, etc. — so the employer can deduct tax at source on the total.
+
+### Creating an Other Income record
+
+Go to **Payroll > Employee Other Income > New**. Set:
+
+| Field | Description |
+|-------|-------------|
+| `employee` | Employee receiving the income |
+| `payroll_period` | The period this income applies to |
+| `company` | Company |
+| `source` | Free-text description of the income source |
+| `amount` | Annual taxable amount |
+
+Submit the record. The salary slip reads all submitted Other Income records for the employee and period via `get_income_form_other_sources()` and adds them to `other_incomes` in the tax projection.
+
+## India-specific: HRA exemption
+
+For Indian companies, Frappe HR calculates House Rent Allowance (HRA) exemption as the **minimum** of three statutory values, implemented in `hrms/regional/india/utils.py`:
+
+```python
+def calculate_hra_exemption(salary_structure, annual_basic, annual_hra, monthly_house_rent, rented_in_metro_city):
+    exemptions = []
+    # 1. Actual HRA received
+    exemptions.append(annual_hra)
+    # 2. Actual rent paid minus 10% of basic salary
+    actual_annual_rent = monthly_house_rent * 12
+    exemptions.append(flt(actual_annual_rent) - flt(annual_basic * 0.1))
+    # 3. 50% of basic (metro) or 40% of basic (non-metro)
+    exemptions.append(annual_basic * 0.5 if rented_in_metro_city else annual_basic * 0.4)
+    return min(exemptions)
+```
+
+### Prerequisites for HRA exemption
+
+1. Go to **Company** and set **Basic Component** and **HRA Component** to the correct salary components.
+2. The employee must have a submitted Employee Tax Exemption Declaration or Proof Submission with `monthly_house_rent` and `rented_in_metro_city` filled in.
+3. The Income Tax Slab must have **Allow Tax Exemption** enabled.
+
+The `calculate_annual_eligible_hra_exemption()` function iterates over all Salary Structure Assignments within the payroll period, builds a preview salary slip for each assignment window, and extracts the Basic and HRA amounts to compute the annual exemption.
+
+## India-specific: Marginal relief
+
+If taxable income falls between `tax_relief_limit` and a `marginal_relief_limit`, the tax payable is capped at the excess income over the relief threshold:
+
+```python
+def calculate_tax_with_marginal_relief(tax_slab, tax_amount, annual_taxable_earning):
+    if tax_slab.get("marginal_relief_limit"):
+        tax_relief_limit = tax_slab.tax_relief_limit or 0
+        marginal_relief_limit = tax_slab.marginal_relief_limit or 0
+
+        if annual_taxable_earning > tax_relief_limit and annual_taxable_earning < marginal_relief_limit:
+            income_excess_over_tax_relief = annual_taxable_earning - tax_slab.tax_relief_limit
+            if income_excess_over_tax_relief < tax_amount:
+                tax_amount = income_excess_over_tax_relief  # marginal relief applies
+
+    return tax_amount
+```
+
+To configure marginal relief, set **Taxable Income Relief Threshold Limit** (`tax_relief_limit`) on the Income Tax Slab and ensure your regional override sets `marginal_relief_limit` on the tax slab document.
+
+<AccordionGroup>
+  <Accordion title="Tax exemption categories">
+    Tax Exemption Categories and Sub Categories are master data that define the investment/expense heads (e.g., "80C - PPF", "80D - Health Insurance"). HR admins create these under **Payroll > Employee Tax Exemption Category** and **Employee Tax Exemption Sub Category**. Employees select from these when creating their declarations.
+  </Accordion>
+  <Accordion title="Year-to-date tax tracking">
+    The salary slip tracks `income_tax_deducted_till_date` by summing `previous_total_paid_taxes` and `current_tax_amount` from the `_component_based_variable_tax` dictionary, which is populated during tax component calculation. This ensures the tax engine never double-counts tax already collected.
+  </Accordion>
+  <Accordion title="Opening balances from previous employer">
+    If an employee joins mid-year with tax already deducted by a previous employer, set `taxable_earnings_till_date` and `tax_deducted_till_date` on the Salary Structure Assignment. These fields feed the prior-period computation so the projected annual tax reflects the correct remaining liability.
+  </Accordion>
+</AccordionGroup>

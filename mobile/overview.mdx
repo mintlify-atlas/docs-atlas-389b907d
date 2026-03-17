@@ -1,0 +1,115 @@
+---
+title: "Mobile app"
+description: "Access Frappe HR from any mobile browser — no app store required. The mobile app is a Progressive Web App (PWA) built with Vue and Ionic."
+keywords: ["mobile", "PWA", "progressive web app", "Frappe HR mobile", "check-in", "leave", "expense claims"]
+---
+
+Frappe HR ships a mobile-optimised Progressive Web App (PWA) alongside the desktop interface. You access it at the same URL as your Frappe HR site — there is nothing to install from an app store, and it works on any modern mobile browser.
+
+## Tech stack
+
+The mobile app is built with **Vue 3** and **Ionic Framework v7**, bundled with **Vite** and served as a PWA using **vite-plugin-pwa** backed by **Workbox**. It communicates with the Frappe backend over the same REST/socket layer used by the desktop app, so no separate API configuration is needed.
+
+| Technology | Purpose |
+|---|---|
+| Vue 3 | Reactive UI |
+| Ionic Framework v7 | Mobile navigation, modals, gestures |
+| `@ionic/vue-router` | Client-side routing (base path `/hrms`) |
+| Vite + vite-plugin-pwa | Build tooling and service worker generation |
+| Workbox | Precaching and offline support |
+| frappe-ui | Frappe-specific components and data fetching |
+| Tailwind CSS | Utility-first styling |
+| Firebase | Push notification delivery |
+| Day.js | Date formatting and manipulation |
+
+## Accessing the mobile app
+
+Navigate to `https://<your-frappe-hr-site>/hrms` on your mobile browser. Log in with your Frappe HR credentials — the app redirects you to `/hrms/home` after a successful login.
+
+<Note>
+  The same URL works on desktop, but the layout is optimised for narrow screens. Use your phone or tablet browser for the best experience.
+</Note>
+
+## Adding to your home screen
+
+Because the app is a PWA, you can install it to your home screen so it opens full-screen without browser chrome.
+
+<Tabs>
+  <Tab title="iOS (Safari)">
+    <Steps>
+      <Step title="Open the app in Safari">
+        Navigate to `https://<your-site>/hrms` in Safari. The PWA install prompt only works in Safari on iOS.
+      </Step>
+      <Step title="Tap the Share button">
+        Tap the **Share** icon (box with an arrow) in the Safari toolbar.
+      </Step>
+      <Step title="Add to Home Screen">
+        Scroll down and tap **Add to Home Screen**, then tap **Add** to confirm.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="Android (Chrome)">
+    <Steps>
+      <Step title="Open the app in Chrome">
+        Navigate to `https://<your-site>/hrms` in Chrome.
+      </Step>
+      <Step title="Open the browser menu">
+        Tap the three-dot menu in the top-right corner of Chrome.
+      </Step>
+      <Step title="Add to Home Screen">
+        Tap **Add to Home Screen** (or **Install app** if Chrome shows an install banner), then confirm.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+After installation, the app launches with `display: standalone` — it behaves like a native app with no browser address bar.
+
+## Features
+
+<CardGroup cols={2}>
+  <Card title="Check-in / Check-out" icon="clock">
+    Mark attendance directly from your phone. Optionally captures GPS coordinates and shows your location on a map before confirming.
+  </Card>
+  <Card title="Leave management" icon="calendar">
+    View your leave balance, apply for leave, track the status of your applications, and approve or reject requests from your team.
+  </Card>
+  <Card title="Expense claims" icon="receipt">
+    Submit expense claims with attachments, view previous claims, and track approval status.
+  </Card>
+  <Card title="Employee advances" icon="money-bill-wave">
+    Request salary advances and monitor their repayment status.
+  </Card>
+  <Card title="Salary slips" icon="file-invoice-dollar">
+    View submitted salary slips filtered by payroll period, with year-to-date earnings displayed at a glance.
+  </Card>
+  <Card title="Notifications" icon="bell">
+    Receive in-app and push notifications for leave approvals, expense claim updates, and other HR events.
+  </Card>
+  <Card title="Employee profile" icon="user">
+    View your personal details, company information, contact information, and salary information in one place.
+  </Card>
+  <Card title="Shift management" icon="calendar-clock">
+    View upcoming shift assignments, request new shifts, and track shift request history.
+  </Card>
+</CardGroup>
+
+## Push notifications
+
+Frappe HR supports push notifications on mobile devices when a push relay server URL is configured in your site. Once enabled:
+
+- You receive notifications for leave application status changes and expense claim updates.
+- Each notification links directly to the relevant document inside the app.
+- You can enable or disable push notifications per device from **Profile → Settings**.
+
+<Tip>
+  Push notifications require your Frappe site to be configured with `push_relay_server_url`. Contact your system administrator if the push notification toggle is greyed out.
+</Tip>
+
+## Home screen
+
+After login, the home screen shows:
+
+- A **check-in / check-out panel** (if enabled in HR Settings) with your last check-in time and a button to submit the next log.
+- A **Quick Links** grid for common actions: request attendance, request a shift, request leave, claim an expense, request an advance, and view salary slips.
+- A **Request Panel** summarising your recent pending requests across all modules.

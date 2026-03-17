@@ -1,0 +1,128 @@
+---
+title: 'Leave policy'
+description: 'Create leave policies with annual allocations, assign them to employees, and run bulk allocation through the Leave Control Panel.'
+keywords: ['leave policy', 'leave period', 'leave allocation', 'leave control panel', 'leave policy assignment']
+---
+
+A Leave Policy groups Leave Types with their annual allocation quantities into a single reusable document. You assign the policy to employees to automatically create Leave Allocations for every leave type in the policy.
+
+## Creating a leave policy
+
+Go to **HR > Leaves > Leave Policy > New**.
+
+<Steps>
+  <Step title="Name the policy">
+    Enter a descriptive **Title** (`title`). For example: `Standard Employee Policy 2025` or `Manager Leave Policy`.
+  </Step>
+
+  <Step title="Add leave types and annual allocations">
+    In the **Leave Policy Details** table (`leave_policy_details`), add a row for each leave type this policy covers. For each row, set:
+
+    - **Leave Type**: Link to an existing Leave Type.
+    - **Annual Allocation**: The number of days to allocate per employee per leave period.
+
+    Leave types marked `is_lwp` (Leave Without Pay) are skipped during allocation — you do not need to add them, but you can include them as reference.
+  </Step>
+
+  <Step title="Submit the policy">
+    Save and click **Submit**. A Leave Policy must be submitted before it can be assigned to employees.
+  </Step>
+</Steps>
+
+<Note>
+  Leave Policy is a submittable document. Once submitted, you cannot edit the allocation table directly. Amend the policy to create a new version.
+</Note>
+
+## Leave Period
+
+A Leave Period defines the date range for which allocations apply. Before assigning a policy, create a Leave Period.
+
+Go to **HR > Leaves > Leave Period > New** and set:
+
+- **Leave Period Name**: A descriptive name, for example `Jan 2025 - Dec 2025`.
+- **From Date** and **To Date**: The start and end of the leave year.
+- **Company**: The company this period applies to.
+- **Is Active**: Check this to make the period available for selection in policy assignments.
+
+You can have multiple active Leave Periods (for example, if different companies or business units use different fiscal years).
+
+## Assigning a policy to an employee
+
+A Leave Policy Assignment links one employee to one Leave Policy for a specific effective date range. Submitting the assignment creates Leave Allocations.
+
+Go to **HR > Leaves > Leave Policy Assignment > New**.
+
+| Field | Description |
+|---|---|
+| `employee` | The employee to assign the policy to. |
+| `leave_policy` | The submitted Leave Policy to assign. |
+| `assignment_based_on` | `Leave Period` or `Joining Date`. Controls how `effective_from` and `effective_to` are set. |
+| `leave_period` | Required when `assignment_based_on` is `Leave Period`. Dates are pulled from the selected period. |
+| `effective_from` / `effective_to` | Manual date range, used when `assignment_based_on` is blank or `Joining Date`. |
+| `carry_forward` | Check to carry unused leaves from any previous allocation for the same leave type into new allocations. |
+
+<Steps>
+  <Step title="Select the employee and policy">
+    Fill in `employee` and `leave_policy`.
+  </Step>
+
+  <Step title="Set the effective period">
+    Choose `assignment_based_on`:
+
+    - **Leave Period**: Select a Leave Period. `effective_from` and `effective_to` are populated automatically from the period's `from_date` and `to_date`.
+    - **Joining Date**: `effective_from` is set to the employee's date of joining. `effective_to` defaults to one year later.
+    - **Blank**: Enter `effective_from` and `effective_to` manually.
+  </Step>
+
+  <Step title="Submit the assignment">
+    Save and submit. On submission, Frappe HR calls `grant_leave_alloc_for_employee`, which creates a Leave Allocation for every non-LWP leave type in the policy.
+
+    - For regular leave types, leaves are pro-rated based on the employee's date of joining relative to the allocation period.
+    - For earned leave types, an initial allocation is created with a pre-calculated number of leaves for periods already passed, plus a scheduled allocation table for future periods.
+    - For compensatory leave types, the initial allocation is set to 0 days.
+  </Step>
+</Steps>
+
+<Warning>
+  Each employee can have only one active Leave Policy Assignment for a given date range. Submitting an overlapping assignment throws a **Leave Policy Assignment Overlap** error.
+</Warning>
+
+## Bulk allocation: Leave Control Panel
+
+The Leave Control Panel lets you assign a leave policy or allocate a specific leave type to many employees at once.
+
+Go to **HR > Leaves > Leave Control Panel**.
+
+<Steps>
+  <Step title="Set leave details">
+    - **Allocate Based On Leave Policy**: Keep enabled to allocate from a policy. Disable to allocate a specific leave type with a fixed number of days.
+    - **Leave Policy**: Select the policy (when allocating by policy).
+    - **Leave Type** and **New Leaves Allocated (In Days)**: Used when not allocating by policy.
+    - **Dates Based On**: `Leave Period`, `Joining Date`, or `Custom Range`. Determines `from_date` and `to_date` for the new allocations.
+    - **Carry Forward**: Check to roll over unused leaves from previous allocations.
+  </Step>
+
+  <Step title="Filter employees">
+    Use the **Quick Filters** section to narrow the employee list by **Company**, **Branch**, **Department**, **Employment Type**, **Designation**, or **Employee Grade**. Use **Advanced Filters** for custom field-level filtering.
+  </Step>
+
+  <Step title="Select employees and allocate">
+    The matching employees appear in the employee grid. Select the employees you want to include and click **Allocate Leaves**. Frappe HR creates Leave Policy Assignments and Leave Allocations for each selected employee.
+  </Step>
+</Steps>
+
+<Tip>
+  Run the Leave Control Panel at the start of each leave year to bulk-allocate leaves for all employees in one operation. For mid-year hires, use individual Leave Policy Assignments so pro-ration is applied correctly.
+</Tip>
+
+## How pro-ration works
+
+When an employee's date of joining falls after the `effective_from` date of the allocation period, Frappe HR calculates pro-rated leaves:
+
+```
+pro_rated_leaves = annual_allocation × (days_remaining_in_period / total_period_days)
+```
+
+The result is rounded to the nearest whole number for non-earned leave types. Earned leave types apply their own rounding setting.
+
+For earned leave types, the initial allocation also considers how many accrual periods have already passed since `effective_from`, based on `earned_leave_frequency` and `allocate_on_day`.

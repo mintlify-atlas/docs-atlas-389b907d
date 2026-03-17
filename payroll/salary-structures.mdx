@@ -1,0 +1,206 @@
+---
+title: "Salary structures"
+description: "Define salary components with Python formulas, build salary structures, assign them to employees, and add one-time or recurring payments with Additional Salary."
+keywords: ["salary structure", "salary component", "formula", "additional salary", "earnings", "deductions"]
+---
+
+A salary structure is a pay template made up of salary components. You assign it to one or more employees from a specific effective date. The payroll engine evaluates every component's condition and formula at slip generation time to compute each employee's pay.
+
+## Salary components
+
+A Salary Component (`salary_component`) is the atomic unit of pay. Each component has a **Type** of either `Earning` or `Deduction`.
+
+### Creating a salary component
+
+<Steps>
+  <Step title="Open Salary Component">
+    Go to **Payroll > Salary Component > New**.
+  </Step>
+  <Step title="Set the name and abbreviation">
+    Enter a **Name** (e.g., `Basic Salary`) and an **Abbr** (e.g., `BS`). The abbreviation is what you reference inside formulas. If you leave it blank, Frappe HR generates one from the initials of the name.
+  </Step>
+  <Step title="Choose the type">
+    Select `Earning` or `Deduction`.
+  </Step>
+  <Step title="Configure amount or formula">
+    - Leave **Amount based on formula** unchecked and enter a fixed **Amount**, or
+    - Check **Amount based on formula** and write a Python expression in the **Formula** field.
+
+    Optionally add a **Condition** — the component is included only when the condition evaluates to `True`.
+  </Step>
+  <Step title="Set accounting and tax flags">
+    - **Is Tax Applicable** — include this earning in taxable income.
+    - **Exempted from Income Tax** — for deductions: deduct this amount from taxable income before tax is calculated.
+    - **Is Income Tax Component** — marks a deduction as the income tax deduction itself (used for IT reports).
+    - **Variable Based on Taxable Salary** — for deductions: auto-calculate using the configured Income Tax Slab.
+    - **Depends on Payment Days** — pro-rate the amount based on actual payment days.
+    - **Statistical Component** — compute but do not add to slip totals or accounting.
+  </Step>
+  <Step title="Map accounts">
+    In the **Accounts** table, map the component to a GL account for each company. Without an account, the Payroll Entry cannot post journal entries for this component (unless it is a statistical component).
+  </Step>
+</Steps>
+
+### Component flags reference
+
+| Field | Effect |
+|-------|--------|
+| `depends_on_payment_days` | Pro-rates the component: `amount × payment_days ÷ total_working_days` |
+| `is_tax_applicable` | Includes this earning in gross taxable pay |
+| `exempted_from_income_tax` | Deducts full amount from taxable income (deductions only) |
+| `variable_based_on_taxable_salary` | Auto-calculates tax using the Income Tax Slab (deductions only) |
+| `do_not_include_in_total` | Excludes from gross/net pay totals (still shows on slip) |
+| `do_not_include_in_accounts` | Excludes from journal entry even if not in totals |
+| `statistical_component` | Computes value for formula context; not shown on slip or in accounts |
+| `remove_if_zero_valued` | Hides the component row on the slip when the amount is zero |
+| `round_to_the_nearest_integer` | Rounds the computed amount to a whole number |
+| `arrear_component` | Includes this component in arrear calculations |
+| `deduct_full_tax_on_selected_payroll_date` | Deducts the full tax impact of this earning in the current cycle |
+
+### Formula and condition syntax
+
+Formulas and conditions are Python expressions evaluated in a sandboxed context. Available variables include:
+
+- **`base`** — the employee's base pay from the Salary Structure Assignment
+- **`variable`** — the variable pay from the assignment
+- **Salary component abbreviations** — e.g., `BS` for Basic Salary, `HRA` for House Rent Allowance
+- **Employee fields** — `employment_type`, `branch`, `department`, `designation`, `date_of_joining`
+- **Salary slip fields** — `payment_days`, `total_working_days`, `leave_without_pay`, `absent_days`
+- **Date helpers** — `date`, `getdate`, `get_first_day`, `get_last_day`, `ceil`, `floor`, `rounded`
+
+<Note>
+  Formulas are sanitized by `hrms.payroll.utils.sanitize_expression` before storage. Multiline strings are allowed in the form UI for readability but are normalized on save.
+</Note>
+
+**Example formulas:**
+
+```python
+# Basic Salary — a fixed percentage of base pay
+base * 0.5
+```
+
+```python
+# HRA — 40% of Basic Salary, conditioned on BS being positive
+# Condition: BS > 0
+BS * 0.4
+```
+
+```python
+# Metro HRA — 50% if metro, 40% otherwise
+BS * 0.5 if rented_in_metro_city else BS * 0.4
+```
+
+```python
+# Provident Fund — 12% of Basic, only for regular employees
+# Condition: employment_type == "Regular"
+BS * 0.12
+```
+
+```python
+# Fixed TDS for interns
+# Condition: employment_type == "Intern"
+# Amount (fixed): 1000
+```
+
+```python
+# Transport Allowance capped at a maximum
+min(base * 0.05, 1600)
+```
+
+### Syncing formula changes to salary structures
+
+When you update a formula or amount on a Salary Component, Frappe HR shows a dialog listing every salary structure that includes the component. You can selectively propagate the change via `update_salary_structures()` without opening each structure individually.
+
+## Salary structures
+
+A Salary Structure groups components into a named pay template. It is a submittable document — you must submit it before it can be assigned to employees.
+
+### Creating a salary structure
+
+<Steps>
+  <Step title="Open Salary Structure">
+    Go to **Payroll > Salary Structure > New** and enter a name.
+  </Step>
+  <Step title="Set company and payroll frequency">
+    Select the **Company** and set **Payroll Frequency**: `Monthly`, `Fortnightly`, `Bimonthly`, `Weekly`, or `Daily`.
+  </Step>
+  <Step title="Add earnings and deductions">
+    In the **Earnings** table, add each earning component. In the **Deductions** table, add each deduction. You can override the component's default formula or amount at the structure level.
+  </Step>
+  <Step title="Configure payment details (optional)">
+    On the **Account** tab, set a **Mode of Payment** and **Payment Account** to pre-fill these on salary slips generated from this structure.
+  </Step>
+  <Step title="Submit the structure">
+    Click **Submit**. The structure is now available for assignment.
+  </Step>
+</Steps>
+
+<Warning>
+  A salary structure must be in the **Submitted** (`docstatus = 1`) and **Is Active = Yes** state for the payroll engine to pick it up. If you need to modify a submitted structure, cancel it, amend it, and resubmit.
+</Warning>
+
+### Timesheet-based structures
+
+Enable **Salary Slip Based on Timesheet** to calculate wages from submitted timesheets instead of a fixed formula. Set the **Salary Component** (the earnings component to hold hourly wages) and the **Hour Rate**. The salary slip fetches all Submitted, Billed, or Partially Billed timesheets for the employee within the pay period and computes `wages = hour_rate × total_working_hours`.
+
+## Salary Structure Assignment
+
+A Salary Structure Assignment (`salary_structure_assignment`) links a specific employee to a salary structure from a given date. The assignment is the per-employee configuration layer: it sets `base` pay, `variable` pay, and optionally an Income Tax Slab.
+
+### Fields
+
+| Field | Description |
+|-------|-------------|
+| `employee` | The employee being assigned |
+| `salary_structure` | The structure to apply |
+| `from_date` | Effective date; new assignments override older ones |
+| `base` | Base salary amount available as `base` in formulas |
+| `variable` | Variable pay available as `variable` in formulas |
+| `income_tax_slab` | Tax slab to use for income tax computation |
+| `payroll_payable_account` | Overrides the default payroll payable account for this employee |
+| `payroll_cost_centers` | Table of cost center / percentage splits for accounting entries |
+| `taxable_earnings_till_date` | Opening balance for taxable earnings from a previous employer |
+| `tax_deducted_till_date` | Opening balance for taxes already deducted by a previous employer |
+
+### Assigning in bulk
+
+For large teams, use **Bulk Salary Structure Assignment** (under Payroll > Tools). Select a department, designation, or list of employees, then apply a structure and base pay in a single operation.
+
+<Tip>
+  When an employee joins mid-year and has prior earnings from a previous employer, fill in `taxable_earnings_till_date` and `tax_deducted_till_date` on the assignment. The tax engine uses these opening balances when projecting annual tax liability.
+</Tip>
+
+## Additional Salary
+
+Additional Salary (`additional_salary`) lets you add or deduct a one-time or recurring amount for a specific employee outside the salary structure — for bonuses, arrears, advance recovery, or ad hoc deductions.
+
+### Creating an Additional Salary
+
+<Steps>
+  <Step title="Open Additional Salary">
+    Go to **Payroll > Additional Salary > New**.
+  </Step>
+  <Step title="Select employee and component">
+    Choose the **Employee** and the **Salary Component** (must exist; its type determines whether it is an earning or deduction).
+  </Step>
+  <Step title="Set the amount and date">
+    Enter the **Amount**. For a one-time payment, set the **Payroll Date** — the slip for the period containing that date picks it up. For a recurring payment, enable **Is Recurring** and set **From Date** and **To Date**.
+  </Step>
+  <Step title="Configure tax handling">
+    Enable **Deduct Full Tax on Selected Payroll Date** if the full tax impact of this additional earning should be collected in the same pay cycle rather than spread across future cycles.
+  </Step>
+  <Step title="Submit">
+    Submit the document. The salary slip generation process queries submitted Additional Salaries and includes them automatically.
+  </Step>
+</Steps>
+
+| Field | Description |
+|-------|-------------|
+| `is_recurring` | Repeats every cycle between `from_date` and `to_date` |
+| `payroll_date` | Single cycle inclusion date (required when not recurring) |
+| `overwrite_salary_structure_amount` | Replaces the structure's amount for this component in the slip |
+| `deduct_full_tax_on_selected_payroll_date` | Collects full tax impact in this cycle |
+
+<Note>
+  Gratuity and Leave Encashment documents can auto-create an Additional Salary. When a salary slip containing such an additional salary is submitted, Frappe HR updates the payment status on the originating Gratuity or Leave Encashment to `Paid`.
+</Note>

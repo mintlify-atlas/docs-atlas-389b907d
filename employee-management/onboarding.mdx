@@ -1,0 +1,120 @@
+---
+title: "Employee onboarding"
+description: "Create onboarding templates, build activity checklists, assign onboarding to new hires, and track task completion before generating the Employee record."
+keywords: ["onboarding", "employee onboarding", "onboarding template", "boarding checklist", "new hire"]
+---
+
+Employee Onboarding lets you define a repeatable set of activities that must be completed before (and after) a new hire joins. Each onboarding document links to a Job Applicant and Job Offer, creates a Frappe Project with Tasks in the background, and enforces mandatory task completion before the Employee record can be created.
+
+## How onboarding works
+
+<Steps>
+  <Step title="Create an onboarding template">
+    Define a reusable set of boarding activities scoped to a Company, Department, Designation, or Employee Grade. The template populates activities automatically when you start a new onboarding.
+  </Step>
+  <Step title="Start the onboarding document">
+    Create an **Employee Onboarding** document linked to the accepted Job Applicant and Job Offer. Select the template to import activities, then set the **Date of Joining** and **Onboarding Begins On** date.
+  </Step>
+  <Step title="Submit to create tasks">
+    Submitting the document creates a Frappe Project with one Task per activity. You can enable **Notify users by email** so assignees are alerted.
+  </Step>
+  <Step title="Track activity completion">
+    As assignees complete tasks in the Project, the **Boarding Status** field moves from **Pending** → **In Process** → **Completed**. You can also call **Mark Onboarding as Completed** to bulk-close all tasks.
+  </Step>
+  <Step title="Create the Employee record">
+    Once all activities marked **Required for Employee Creation** are done, use the **Make Employee** button on the submitted onboarding document. Frappe HR maps fields (name, department, designation, grade) and sets the employee status to **Active**.
+  </Step>
+</Steps>
+
+## Creating an onboarding template
+
+Go to **HR > Employee Lifecycle > Employee Onboarding Template > New**.
+
+| Field | Description |
+|---|---|
+| `title` | A descriptive name for the template (required). |
+| `company` | Optionally scope the template to one company. |
+| `department` | Optionally scope to a department. |
+| `designation` | Optionally scope to a designation. |
+| `employee_grade` | Optionally scope to an employee grade. |
+| `activities` | Table of **Employee Boarding Activity** rows. |
+
+The `activities` child table (doctype: **Employee Boarding Activity**) uses the same structure for both onboarding and separation templates. Each row lets you specify the activity name, the user or role responsible, and whether the activity is required before the Employee record can be created.
+
+<Tip>
+  Scope templates narrowly — for example, one template per department — so that the correct activities are pre-filled automatically when you start an onboarding for a new hire in that department.
+</Tip>
+
+## Creating an employee onboarding document
+
+Go to **HR > Employee Lifecycle > Employee Onboarding > New**.
+
+### Required fields
+
+| Field | Notes |
+|---|---|
+| `job_applicant` | Link to the Job Applicant. Frappe HR validates that no other active onboarding exists for the same applicant. |
+| `job_offer` | Link to the accepted Job Offer. |
+| `employee_name` | Fetched automatically from the Job Applicant. |
+| `company` | Fetched from the selected template; can be overridden. |
+| `date_of_joining` | The employee's first working day. |
+| `boarding_begins_on` | The date the onboarding tasks should start. |
+
+### Optional fields
+
+| Field | Notes |
+|---|---|
+| `employee_onboarding_template` | Select a template to auto-populate `department`, `designation`, `employee_grade`, and activities. |
+| `department` | Fetched from the template. |
+| `designation` | Fetched from the template. |
+| `employee_grade` | Fetched from the template. |
+| `holiday_list` | Linked holiday list for the employee. |
+| `notify_users_by_email` | Check to send email notifications to task assignees when the document is submitted or updated. |
+
+<Note>
+  The `employee` field is read-only. It is set automatically when the Employee record is created from this onboarding document, or when an existing Employee with a matching `job_applicant` is found.
+</Note>
+
+## Boarding status
+
+The `boarding_status` field is managed automatically:
+
+- **Pending** — document submitted, no tasks started.
+- **In Process** — at least one task has been updated.
+- **Completed** — all tasks are closed, or you have called **Mark Onboarding as Completed**.
+
+```text
+Pending  →  In Process  →  Completed
+```
+
+## Creating the Employee record
+
+When the onboarding is ready:
+
+1. Ensure the document is submitted (`docstatus = 1`).
+2. Ensure all activities with **Required for Employee Creation** checked have a Task status of **Completed** or **Cancelled**.
+3. Click **Make Employee** in the document toolbar.
+
+Frappe HR maps the following fields from the onboarding document to the new Employee:
+
+| Onboarding field | Employee field |
+|---|---|
+| `employee_name` | `first_name` |
+| `employee_grade` | `grade` |
+| `department` | `department` |
+| `designation` | `designation` |
+| `date_of_joining` | `date_of_joining` |
+
+The personal email is fetched from the linked Job Applicant. The Employee status is set to **Active**.
+
+<Warning>
+  Submitting the onboarding document is required before you can create the Employee. If you try to create the Employee while the document is still in Draft, Frappe HR throws a validation error.
+</Warning>
+
+## Notification behaviour
+
+When **Notify users by email** is enabled and the document is submitted or updated after submit, Frappe HR calls `create_task_and_notify_user()` which sends task assignment emails to the responsible users listed in each activity row.
+
+## Document naming
+
+Employee Onboarding documents follow the naming pattern `HR-EMP-ONB-{YYYY}-{#####}`. Changes are tracked (`track_changes = true`) and the document is amendable if you need to correct a cancelled onboarding.

@@ -1,0 +1,237 @@
+---
+title: "Exit management"
+description: "Run the employee separation checklist, conduct exit interviews with questionnaire dispatch, and generate the Full and Final Statement to settle all payables, receivables, and assets before an employee leaves."
+keywords: ["exit management", "employee separation", "exit interview", "full and final statement", "FnF", "offboarding", "resignation", "termination"]
+---
+
+Frappe HR's exit management spans three linked doctypes:
+
+- **Employee Separation** — the offboarding checklist (mirror of Employee Onboarding).
+- **Exit Interview** — the structured conversation with the departing employee, including optional questionnaire dispatch.
+- **Full and Final Statement** — the financial settlement that clears all payables, receivables, and asset returns before the employee is relieved.
+
+## Exit process overview
+
+<Steps>
+  <Step title="Set the relieving date on the Employee">
+    Before you can create an Exit Interview or Full and Final Statement, the employee's `relieving_date` must be set on the Employee master. Both doctypes validate for this field and throw an error if it is missing.
+  </Step>
+  <Step title="Create an Employee Separation document">
+    Start the offboarding checklist by creating an **Employee Separation** document. Optionally link a separation template to pre-populate activities. Submit the document to create tasks.
+  </Step>
+  <Step title="Create and schedule the Exit Interview">
+    Create an **Exit Interview** linked to the employee. Assign interviewers, schedule a date, and optionally send an exit questionnaire by email. Complete the interview and set the **Final Decision**.
+  </Step>
+  <Step title="Generate the Full and Final Statement">
+    Create a **Full and Final Statement** for the employee. Frappe HR auto-fetches withheld salary slips, payable components (Gratuity, Expense Claims, Bonus, Leave Encashment), receivable components (Employee Advance, Loans), and allocated assets.
+  </Step>
+  <Step title="Settle and submit">
+    Mark each payable and receivable row as settled, handle asset returns or cost recovery, submit the FnF statement, and create the Journal Entry. Once the journal entry is submitted, the FnF status changes to **Paid**.
+  </Step>
+</Steps>
+
+---
+
+## Employee Separation
+
+### Separation templates
+
+Go to **HR > Employee Lifecycle > Employee Separation Template > New** to create a reusable offboarding checklist.
+
+| Field | Description |
+|---|---|
+| `title` | Template name (required). |
+| `company` | Optionally scope to a company. |
+| `department` | Optionally scope to a department. |
+| `designation` | Optionally scope to a designation. |
+| `employee_grade` | Optionally scope to an employee grade. |
+| `activities` | Table of **Employee Boarding Activity** rows. |
+
+Template naming follows `HR-EMP-STP-{#####}`.
+
+### Creating a separation document
+
+Go to **HR > Employee Lifecycle > Employee Separation > New**.
+
+| Field | Notes |
+|---|---|
+| `employee` | The departing employee (required). |
+| `company` | Fetched from the Employee master (required). |
+| `boarding_begins_on` | The date separation tasks should start (required). |
+| `employee_separation_template` | Link a template to auto-load activities. |
+| `resignation_letter_date` | Fetched from the Employee master's `resignation_letter_date` field (read-only). |
+| `activities` | Table of activities; editable after submission. |
+| `notify_users_by_email` | Send email notifications to task assignees. |
+| `exit_interview` | Text editor field for an inline exit interview summary. |
+
+The `department`, `designation`, and `employee_grade` fields are all read-only and fetched from the linked Employee master.
+
+### Boarding status
+
+The `boarding_status` field progresses automatically:
+
+```text
+Pending  →  In Process  →  Completed
+```
+
+Separation activities are editable after submission, so you can add or update tasks as the offboarding progresses without cancelling the document.
+
+### Document naming
+
+Separation documents follow the naming pattern `HR-EMP-SEP-{YYYY}-{#####}`. The document is submittable, cancelable, and amendable (HR Manager and System Manager roles).
+
+<Tip>
+  Use the `exit_interview` text editor field on the Separation document for a brief inline summary. For a full structured interview with questionnaire dispatch, use the dedicated **Exit Interview** doctype.
+</Tip>
+
+---
+
+## Exit Interview
+
+### Prerequisites
+
+Before creating an Exit Interview:
+
+- Set `relieving_date` on the Employee master.
+- Only one non-cancelled Exit Interview can exist per employee. Frappe HR blocks duplicate creation.
+
+### Creating an exit interview
+
+Go to **HR > Employee Lifecycle > Exit Interview > New**.
+
+| Field | Notes |
+|---|---|
+| `employee` | The departing employee (required). |
+| `company` | Required. |
+| `status` | **Pending**, **Scheduled**, **Completed**, or **Cancelled**. |
+| `date` | Required when status is **Scheduled**. |
+| `interviewers` | Multi-select of employees assigned as interviewers. Required when status is **Scheduled**. |
+| `ref_doctype` / `reference_document_name` | Link to an exit questionnaire Web Form response or any other reference document. |
+| `interview_summary` | Rich text field for capturing notes from the interview. |
+| `employee_status` | **Final Decision**: either **Employee Retained** or **Exit Confirmed**. Required when status is **Completed**. |
+
+Employee details (`department`, `designation`, `date_of_joining`, `relieving_date`, `reports_to`, `email`) are all fetched read-only from the Employee master.
+
+### Exit questionnaire
+
+You can send a questionnaire to the employee by email before the interview. Configure the template and web form in **HR Settings**:
+
+- **Exit Questionnaire Web Form** — the Frappe Web Form the employee fills out.
+- **Exit Questionnaire Notification Template** — the email template used for dispatch.
+
+Once configured, select one or more Exit Interview records in the list view and click **Send Exit Questionnaire**. Frappe HR:
+
+1. Validates that both settings are configured.
+2. Looks up the employee's email address.
+3. Renders the notification template with the interview and employee context.
+4. Sends the email and marks `questionnaire_email_sent` as checked on the interview record.
+
+<Warning>
+  If an employee has no email address configured, questionnaire sending fails for that employee. Frappe HR shows a summary of successes and failures after the bulk action completes.
+</Warning>
+
+### Submitting the exit interview
+
+You can only submit an Exit Interview when its status is **Completed**. On submission, Frappe HR writes the interview date to the `held_on` field on the Employee master.
+
+### Resignation vs termination flows
+
+<Tabs>
+  <Tab title="Resignation">
+    When an employee resigns:
+
+    1. Set `resignation_letter_date` on the Employee master.
+    2. The date is automatically fetched into the **Employee Separation** document.
+    3. Create the Exit Interview with status **Pending**, then schedule and complete it.
+    4. Set `employee_status` to **Exit Confirmed**.
+    5. Proceed to Full and Final Statement.
+  </Tab>
+  <Tab title="Termination">
+    When an employee is terminated:
+
+    1. Set `relieving_date` on the Employee master (no `resignation_letter_date` needed).
+    2. Create the Employee Separation document directly.
+    3. Create the Exit Interview with status **Pending**. The interview may be brief or waived at your discretion — set status to **Completed** and `employee_status` to **Exit Confirmed** when done.
+    4. Proceed to Full and Final Statement.
+  </Tab>
+</Tabs>
+
+---
+
+## Full and Final Statement
+
+The Full and Final Statement (FnF) consolidates everything owed to or by the employee at the time of exit.
+
+### Prerequisites
+
+- `relieving_date` must be set on the Employee master. Frappe HR validates this on save.
+
+### Creating a Full and Final Statement
+
+Go to **HR > Employee Lifecycle > Full and Final Statement > New**.
+
+| Field | Notes |
+|---|---|
+| `employee` | The departing employee (required). |
+| `transaction_date` | The statement date (required). |
+| `company` | Fetched from the Employee master (read-only). |
+| `status` | Starts as **Unpaid**; changes to **Paid** when the linked Journal Entry is submitted, or **Cancelled** on discard. |
+
+Employee details (`date_of_joining`, `relieving_date`, `designation`, `department`) are all fetched read-only from the Employee master.
+
+### Auto-fetched components
+
+When you save a new FnF document, Frappe HR automatically populates three sections:
+
+**Payables** — amounts owed to the employee:
+
+| Component | Source doctype |
+|---|---|
+| Withheld salary slips | Salary Slip (status = Withheld) |
+| Gratuity | Gratuity |
+| Expense Claim | Expense Claim |
+| Bonus | Additional Salary |
+| Leave Encashment | Leave Encashment |
+
+**Receivables** — amounts owed by the employee:
+
+| Component | Source doctype |
+|---|---|
+| Employee Advance | Employee Advance |
+| Loan | Loan (if the `lending` app is installed) |
+
+**Assets Allocated** — automatically fetched from Asset Movement records linked to the employee. Each row shows the asset, movement date, actual cost, and the action to take (**Return** or **Recover Cost**).
+
+### Settling the statement
+
+For each payable and receivable row, set the `status` to **Settled** once the underlying transaction is resolved. You cannot submit the FnF until all rows are settled.
+
+For asset rows with action **Return**, the asset must be physically returned (status changes from **Owned** before submission). For rows with action **Recover Cost**, the cost is added to `total_receivable_amount`.
+
+### Totals
+
+Frappe HR calculates totals automatically:
+
+- `total_payable_amount` — sum of all payable row amounts.
+- `total_asset_recovery_cost` — sum of asset recovery cost rows.
+- `total_receivable_amount` — sum of receivable amounts plus `total_asset_recovery_cost`.
+
+### Submitting and creating the journal entry
+
+1. Verify all payables and receivables are settled and all assets are returned.
+2. Submit the Full and Final Statement.
+3. Click **Create Journal Entry**. Frappe HR creates a Bank Entry journal with:
+   - Debit lines for each payable row (excluding salary slips paid via payroll).
+   - Credit lines for each receivable row.
+   - Credit lines for asset recovery costs.
+   - A balancing entry referencing the FnF document.
+4. Submit the Journal Entry.
+5. Frappe HR detects the submission via `update_full_and_final_statement_status()` and sets the FnF `status` to **Paid**. Linked payable documents (Gratuity, Leave Encashment) are updated with the paid amount.
+
+<Note>
+  Document naming for Full and Final Statements follows the pattern `HR-FNF-{YYYY}-{#####}`. The document is submittable and amendable by HR Manager and System Manager roles.
+</Note>
+
+### Cancellation
+
+Cancelling the Journal Entry reverses the FnF status to **Unpaid** and cancels any loan repayment entries created during submission. Discarding the FnF itself sets its status to **Cancelled**.

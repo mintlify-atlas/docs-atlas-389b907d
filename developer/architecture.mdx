@@ -1,0 +1,200 @@
+---
+title: 'Architecture'
+description: 'Understand how Frappe HR is structured, how it extends ERPNext, and the key extension points available to developers.'
+keywords: ['frappe hr', 'architecture', 'hooks', 'doctypes', 'overrides', 'doc events']
+---
+
+Frappe HR is a Frappe Framework application that extends ERPNext. Its architecture follows Frappe conventions: every feature is a DocType, behaviour is wired together through `hooks.py`, and country-specific logic is isolated in regional override modules.
+
+## App metadata
+
+The top of `hrms/hooks.py` declares the app's identity:
+
+```python
+app_name = "hrms"
+app_title = "Frappe HR"
+app_publisher = "Frappe Technologies Pvt. Ltd."
+app_description = "Modern HR and Payroll Software"
+app_license = "GNU General Public License (v3)"
+required_apps = ["frappe/erpnext"]
+```
+
+The `required_apps` field tells Bench that ERPNext must be installed before `hrms`.
+
+## Directory structure
+
+```
+hrms/
+├── hooks.py                  # Central wiring: events, overrides, scheduled tasks
+├── api/                      # Whitelisted HTTP endpoints
+│   ├── oauth.py
+│   ├── roster.py
+│   └── system_settings.py
+├── controllers/              # Reusable controllers shared across DocTypes
+│   ├── employee_boarding_controller.py
+│   └── employee_reminders.py
+├── hr/                       # HR module DocTypes (leaves, attendance, recruitment, ...)
+│   └── doctype/
+├── payroll/                  # Payroll module DocTypes (salary structures, slips, ...)
+│   └── doctype/
+├── overrides/                # Classes and functions that extend ERPNext DocTypes
+│   ├── employee_master.py
+│   ├── employee_timesheet.py
+│   ├── employee_payment_entry.py
+│   ├── employee_project.py
+│   ├── company.py
+│   └── dashboard_overrides.py
+├── regional/                 # Country-specific logic
+│   ├── india/
+│   └── united_arab_emirates/
+└── mixins/                   # Reusable mixin classes
+    ├── appraisal.py
+    └── pwa_notifications.py
+```
+
+## DocType-driven architecture
+
+Every feature in Frappe HR is modelled as a DocType — a schema-defined entity stored as a database table. DocTypes carry their own:
+
+- **Fields** — defined in JSON, rendered automatically in the UI
+- **Permissions** — role-based, evaluated before every read/write
+- **Controller** — a Python class in `{doctype_name}.py` with lifecycle hooks (`validate`, `on_submit`, `on_cancel`, etc.)
+- **Client scripts** — JavaScript executed in the browser
+
+Because the framework provides the CRUD layer, Frappe HR code focuses entirely on business logic.
+
+## Key extension points in `hooks.py`
+
+### `override_doctype_class`
+
+Frappe HR replaces ERPNext's default controller classes for four DocTypes:
+
+```python
+override_doctype_class = {
+    "Employee": "hrms.overrides.employee_master.EmployeeMaster",
+    "Timesheet": "hrms.overrides.employee_timesheet.EmployeeTimesheet",
+    "Payment Entry": "hrms.overrides.employee_payment_entry.EmployeePaymentEntry",
+    "Project": "hrms.overrides.employee_project.EmployeeProject",
+}
+```
+
+When Frappe loads an `Employee` document it instantiates `EmployeeMaster` instead of ERPNext's class. `EmployeeMaster` subclasses the ERPNext class and adds or overrides only the methods it needs, keeping full backward compatibility.
+
+### `doc_events`
+
+`doc_events` attaches Python functions to DocType lifecycle events without subclassing. This is the preferred approach when you need to react to events on DocTypes you do not own:
+
+```python
+doc_events = {
+    "Company": {
+        "validate": "hrms.overrides.company.validate_default_accounts",
+        "on_update": [
+            "hrms.overrides.company.make_company_fixtures",
+            "hrms.overrides.company.set_default_hr_accounts",
+        ],
+        "on_trash": "hrms.overrides.company.handle_linked_docs",
+    },
+    "Payment Entry": {
+        "on_submit": "hrms.hr.doctype.expense_claim.expense_claim.update_payment_for_expense_claim",
+        "on_cancel": "hrms.hr.doctype.expense_claim.expense_claim.update_payment_for_expense_claim",
+    },
+    "Employee": {
+        "validate": "hrms.overrides.employee_master.validate_onboarding_process",
+        "on_update": [
+            "hrms.overrides.employee_master.update_approver_role",
+            "hrms.overrides.employee_master.publish_update",
+        ],
+        "after_insert": "hrms.overrides.employee_master.update_job_applicant_and_offer",
+        "on_trash": "hrms.overrides.employee_master.update_employee_transfer",
+    },
+}
+```
+
+Multiple handlers for the same event are provided as a list and called in order.
+
+### `scheduler_events`
+
+Frappe HR registers scheduled tasks at multiple cadences:
+
+```python
+scheduler_events = {
+    "all": [
+        "hrms.hr.doctype.interview.interview.send_interview_reminder",
+    ],
+    "hourly_long": [
+        "hrms.hr.doctype.shift_type.shift_type.process_auto_attendance_for_all_shifts",
+    ],
+    "daily": [
+        "hrms.controllers.employee_reminders.send_birthday_reminders",
+        "hrms.controllers.employee_reminders.send_work_anniversary_reminders",
+        "hrms.hr.doctype.job_opening.job_opening.close_expired_job_openings",
+    ],
+    "daily_long": [
+        "hrms.hr.doctype.leave_ledger_entry.leave_ledger_entry.process_expired_allocation",
+        "hrms.hr.utils.generate_leave_encashment",
+        "hrms.hr.utils.allocate_earned_leaves",
+    ],
+    "weekly": ["hrms.controllers.employee_reminders.send_reminders_in_advance_weekly"],
+    "monthly": ["hrms.controllers.employee_reminders.send_reminders_in_advance_monthly"],
+}
+```
+
+The `_long` suffix variants run in a long-running worker queue, suitable for tasks that may take more than a few seconds.
+
+### `regional_overrides`
+
+Country-specific logic is injected at runtime so it runs only for sites configured for a given country. See [Regional overrides](/developer/regional-overrides) for the full guide.
+
+### `override_doctype_dashboards`
+
+Frappe HR customises the dashboard connections for several ERPNext DocTypes:
+
+```python
+override_doctype_dashboards = {
+    "Employee": "hrms.overrides.dashboard_overrides.get_dashboard_for_employee",
+    "Holiday List": "hrms.overrides.dashboard_overrides.get_dashboard_for_holiday_list",
+    "Task": "hrms.overrides.dashboard_overrides.get_dashboard_for_project",
+    "Project": "hrms.overrides.dashboard_overrides.get_dashboard_for_project",
+    "Timesheet": "hrms.overrides.dashboard_overrides.get_dashboard_for_timesheet",
+    "Bank Account": "hrms.overrides.dashboard_overrides.get_dashboard_for_bank_account",
+}
+```
+
+## How Frappe HR extends ERPNext DocTypes
+
+Frappe HR adds custom JavaScript to several ERPNext DocType forms using the `doctype_js` hook:
+
+```python
+doctype_js = {
+    "Employee": "public/js/erpnext/employee.js",
+    "Company": "public/js/erpnext/company.js",
+    "Department": "public/js/erpnext/department.js",
+    "Timesheet": "public/js/erpnext/timesheet.js",
+    "Payment Entry": "public/js/erpnext/payment_entry.js",
+    "Journal Entry": "public/js/erpnext/journal_entry.js",
+    "Delivery Trip": "public/js/erpnext/delivery_trip.js",
+    "Bank Transaction": "public/js/erpnext/bank_transaction.js",
+}
+```
+
+These scripts are injected into the ERPNext DocType form view in the browser and add HR-specific buttons, validations, and fetch logic without modifying the ERPNext source.
+
+## ERPNext integration points
+
+Frappe HR registers itself with several ERPNext subsystems:
+
+```python
+advance_payment_payable_doctypes = ["Leave Encashment", "Gratuity", "Employee Advance"]
+invoice_doctypes = ["Expense Claim"]
+period_closing_doctypes = ["Payroll Entry"]
+accounting_dimension_doctypes = [
+    "Expense Claim",
+    "Expense Claim Detail",
+    "Expense Taxes and Charges",
+    "Payroll Entry",
+    "Leave Encashment",
+]
+bank_reconciliation_doctypes = ["Expense Claim"]
+```
+
+These lists tell ERPNext's accounting, period-closing, and bank reconciliation modules to treat the listed Frappe HR DocTypes as first-class participants.

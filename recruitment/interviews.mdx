@@ -1,0 +1,187 @@
+---
+title: "Interviews"
+description: "Configure interview types and rounds, schedule interviews for job applicants, collect structured feedback from interviewers, and use automated reminders to keep the process moving."
+keywords: ["interview", "interview round", "interview type", "interview feedback", "skill assessment", "interview reminder"]
+---
+
+## Setup
+
+Before scheduling interviews, configure the building blocks: Interview Types and Interview Rounds.
+
+### Interview Type
+
+Interview Types classify how an interview is conducted. Examples: *Technical Screen*, *HR Round*, *Culture Fit*, *Take-Home Assignment*.
+
+Create an Interview Type at **HR > Recruitment > Interview Type**. Each type has only a `description` field. You reference Interview Types when setting up Interview Rounds.
+
+### Interview Round
+
+An Interview Round is a reusable template for a stage in your hiring pipeline (e.g. *Phone Screen*, *System Design Round*, *Final Panel*).
+
+Create an Interview Round at **HR > Recruitment > Interview Round**.
+
+| Field | Description |
+|---|---|
+| `round_name` | Unique name for the round (used as the document name) |
+| `interview_type` | Linked Interview Type (e.g. Technical, HR) |
+| `designation` | Optional — restricts the round to a specific designation |
+| `expected_average_rating` | Minimum average rating a candidate should achieve to clear this round |
+| `interviewers` | Default list of interviewers for this round (Table MultiSelect of Users with the `Interviewer` role) |
+| `expected_skill_set` | Table of skills to be assessed — each row has a `skill` value |
+
+<Tip>
+  The `expected_skill_set` pre-populates the skill assessment table in Interview Feedback, so interviewers rate exactly the skills that matter for the round.
+</Tip>
+
+---
+
+## Scheduling an interview
+
+<Steps>
+  <Step title="Create an Interview">
+    Go to **HR > Recruitment > Interview** and create a new record. The document name is auto-generated as `HR-INT-YYYY-####`.
+  </Step>
+  <Step title="Link the Job Applicant and Interview Round">
+    - `job_applicant` — the candidate being interviewed (required)
+    - `interview_round` — the round being conducted (required)
+
+    When you select a `job_applicant`, the `job_opening` and `resume_link` are fetched automatically. When you select an `interview_round`, the `designation` and `expected_average_rating` are fetched from the round. Frappe HR validates that the applicant's designation matches the round's designation (if set).
+  </Step>
+  <Step title="Set the schedule">
+    - `scheduled_on` — date of the interview (required; can only be set once)
+    - `from_time` — start time (required; can only be set once)
+    - `to_time` — end time (required; can only be set once)
+
+    To change the schedule after saving, use the **Reschedule Interview** button. This updates the timings and sends an email notification to all interviewers and the candidate.
+  </Step>
+  <Step title="Add interviewers">
+    The `interview_details` table (labelled **Interviewers**) is pre-filled from the Interview Round's default interviewers. You can add or remove interviewers here. Only users with the `Interviewer` role appear in the search.
+  </Step>
+  <Step title="Save the interview">
+    Save the record. Status defaults to **Pending**. Both the interviewers and the applicant receive an email notification.
+  </Step>
+</Steps>
+
+### Interview status lifecycle
+
+| Status | Meaning |
+|---|---|
+| **Pending** | Scheduled but not yet conducted |
+| **Under Review** | Interview completed; waiting for all feedback |
+| **Cleared** | Candidate passed this round |
+| **Rejected** | Candidate did not pass this round |
+| **Cancelled** | Interview was cancelled (set when the document is discarded) |
+
+<Note>
+  An interview can only be submitted when its status is **Cleared** or **Rejected**. Each job applicant can appear in a given interview round only once — attempting to schedule a duplicate raises a validation error.
+</Note>
+
+---
+
+## Interview Feedback
+
+Each interviewer submits a separate Interview Feedback record after conducting the interview. Only users with the `Interviewer` role can create and submit feedback.
+
+### Submitting feedback
+
+<Steps>
+  <Step title="Open the Interview">
+    The interviewer opens the Interview record. The **Feedback** tab shows any existing feedback from other interviewers.
+  </Step>
+  <Step title="Submit feedback via the inline form">
+    Click **Add Feedback** in the Feedback tab. Frappe HR opens a feedback panel pre-loaded with the skills from the Interview Round's `expected_skill_set`.
+  </Step>
+  <Step title="Rate each skill">
+    For each skill in the `skill_assessment` table, provide a rating. The `average_rating` on the feedback record is computed from all skill ratings.
+  </Step>
+  <Step title="Set the overall result">
+    Set `result` to **Cleared** or **Rejected**.
+  </Step>
+  <Step title="Add written feedback">
+    Enter qualitative notes in the `feedback` text field.
+  </Step>
+  <Step title="Submit">
+    Submit the Interview Feedback. The Interview record's `average_rating` is updated to the mean of all submitted feedback records. Frappe HR also computes a skill-wise average rating across all interviewers for that interview.
+  </Step>
+</Steps>
+
+### Interview Feedback fields
+
+| Field | Description |
+|---|---|
+| `interview` | Linked Interview (required) |
+| `interview_round` | Auto-filled from the Interview |
+| `job_applicant` | Auto-filled from the Interview |
+| `interviewer` | User submitting the feedback (required) |
+| `skill_assessment` | Per-skill ratings table |
+| `average_rating` | Read-only; mean of all skill ratings |
+| `result` | **Cleared** or **Rejected** |
+| `feedback` | Free-text qualitative notes |
+
+<Warning>
+  Only the interviewer who owns the feedback record can submit it. If `frappe.session.user` does not match the `interviewer` field, submission is blocked with an error.
+</Warning>
+
+---
+
+## Automated reminders
+
+Frappe HR includes two scheduler-driven reminder emails configured in **HR Settings**.
+
+### Interview reminder
+
+Triggered by `send_interview_reminder` (HR Settings). Before each scheduled interview, Frappe HR sends a reminder to all interviewers and the applicant.
+
+- **Timing**: controlled by `remind_before` (default: 1 hour before the interview start time)
+- **Template**: set via `interview_reminder_template` in HR Settings
+- **Sender**: `hiring_sender_email` in HR Settings
+- Once sent, the `reminded` flag on the Interview is set to `1` so the email is not sent twice
+
+To enable:
+1. Go to **HR Settings**.
+2. Enable **Send Interview Reminder**.
+3. Set **Remind Before** (e.g. `01:00:00` for 1 hour).
+4. Select an **Interview Reminder Template** (Email Template doctype).
+5. Set **Hiring Sender Email**.
+
+### Feedback reminder
+
+Triggered by `send_interview_feedback_reminder` (HR Settings). A daily email is sent to any interviewer who has not yet submitted feedback for a completed interview.
+
+- Applies to interviews with status **Under Review** whose `scheduled_on` and `to_time` have already passed
+- Recipients are interviewers who have **not** yet submitted a submitted (docstatus=1) Interview Feedback
+- **Template**: set via `feedback_reminder_notification_template` in HR Settings
+
+To enable:
+1. Go to **HR Settings**.
+2. Enable **Send Interview Feedback Reminder**.
+3. Select a **Feedback Reminder Notification Template**.
+
+---
+
+## Evaluating candidates and moving to the next round
+
+<Steps>
+  <Step title="Review aggregated ratings">
+    Once all interviewers have submitted feedback, the Interview's `average_rating` reflects the mean across all submissions. Compare this against `expected_average_rating` from the Interview Round to get an objective benchmark.
+  </Step>
+  <Step title="Review skill-wise averages">
+    The Feedback tab on the Interview shows a skill-wise breakdown — the mean rating per skill across all interviewers — so you can identify specific strengths or gaps.
+  </Step>
+  <Step title="Set the interview status">
+    Update the Interview `status` to **Cleared** or **Rejected** based on the feedback.
+  </Step>
+  <Step title="Submit the Interview">
+    Submit the document. Frappe HR prompts you to update the Job Applicant status accordingly — **Accepted** if the interview was cleared, **Rejected** if not.
+  </Step>
+  <Step title="Schedule the next round (if cleared)">
+    If the applicant clears the round and more rounds remain, create a new Interview document for the next Interview Round and repeat the process.
+  </Step>
+  <Step title="Proceed to Job Offer (if all rounds cleared)">
+    Once the candidate has cleared all required rounds, create a Job Offer from the Job Applicant record to begin the offer process.
+  </Step>
+</Steps>
+
+<Note>
+  The Interview list and calendar views can be filtered by `job_applicant`, `interview_round`, `designation`, `scheduled_on`, and `status`. Use the calendar view to spot scheduling conflicts across interviewers.
+</Note>

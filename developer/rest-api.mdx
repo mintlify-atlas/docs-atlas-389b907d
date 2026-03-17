@@ -1,0 +1,221 @@
+---
+title: 'REST API'
+description: 'Authenticate and make requests against Frappe HR using the Frappe REST API: listing, fetching, creating, and updating HR documents.'
+keywords: ['frappe hr', 'rest api', 'authentication', 'api key', 'leave application', 'http']
+---
+
+Frappe HR's REST API is provided by the Frappe Framework. Every DocType gets a standard set of endpoints automatically. You authenticate once and then use the same patterns across all resources.
+
+## Base URL
+
+All API endpoints are relative to your site's base URL:
+
+```
+https://{your-site}/api/
+```
+
+For a local development bench, this is typically `http://hrms.localhost:8080/api/`.
+
+## Authentication
+
+### API key and secret
+
+The recommended approach for server-to-server or mobile integrations is API key authentication. Generate a key/secret pair from your Frappe user settings (**User → API Access → Generate Keys**).
+
+Pass the credentials in the `Authorization` header as a colon-separated token:
+
+```bash
+curl https://hrms.localhost:8080/api/resource/Employee \
+  -H 'Authorization: token your_api_key:your_api_secret'
+```
+
+### Session-based (cookie)
+
+For browser-based clients, log in once and carry the session cookie:
+
+```bash
+# Step 1: log in
+curl -X POST https://hrms.localhost:8080/api/method/login \
+  -H 'Content-Type: application/json' \
+  -d '{"usr": "Administrator", "pwd": "admin"}' \
+  -c cookies.txt
+
+# Step 2: use the session cookie on subsequent requests
+curl https://hrms.localhost:8080/api/resource/Employee \
+  -b cookies.txt
+```
+
+## Required headers
+
+| Header | Value | When required |
+|--------|-------|---------------|
+| `Authorization` | `token api_key:api_secret` | API key auth |
+| `Content-Type` | `application/json` | POST and PUT requests |
+| `Accept` | `application/json` | All requests (implicit for `curl`) |
+
+## Listing documents
+
+Fetch a list of Leave Applications:
+
+```bash
+curl https://hrms.localhost:8080/api/resource/Leave%20Application \
+  -H 'Authorization: token your_api_key:your_api_secret'
+```
+
+**Response:**
+
+```json
+{
+  "data": [
+    { "name": "HR-LAP-2024-00001" },
+    { "name": "HR-LAP-2024-00002" }
+  ]
+}
+```
+
+### Filtering
+
+Use the `filters` query parameter (JSON-encoded list of filter tuples):
+
+```bash
+curl "https://hrms.localhost:8080/api/resource/Leave%20Application?filters=[[\"Leave Application\",\"employee\",\"=",\"HR-EMP-00001\"]]" \
+  -H 'Authorization: token your_api_key:your_api_secret'
+```
+
+### Selecting fields
+
+Use the `fields` query parameter to request specific fields:
+
+```bash
+curl "https://hrms.localhost:8080/api/resource/Leave%20Application?fields=[\"name\",\"employee\",\"leave_type\",\"from_date\",\"to_date\",\"status\"]" \
+  -H 'Authorization: token your_api_key:your_api_secret'
+```
+
+### Pagination
+
+Use `limit_start` and `limit_page_length` to paginate:
+
+```bash
+curl "https://hrms.localhost:8080/api/resource/Leave%20Application?limit_start=0&limit_page_length=20" \
+  -H 'Authorization: token your_api_key:your_api_secret'
+```
+
+## Getting a single document
+
+Fetch a specific Leave Application by its `name`:
+
+```bash
+curl https://hrms.localhost:8080/api/resource/Leave%20Application/HR-LAP-2024-00001 \
+  -H 'Authorization: token your_api_key:your_api_secret'
+```
+
+**Response:**
+
+```json
+{
+  "data": {
+    "name": "HR-LAP-2024-00001",
+    "employee": "HR-EMP-00001",
+    "employee_name": "Jane Smith",
+    "leave_type": "Casual Leave",
+    "from_date": "2024-03-01",
+    "to_date": "2024-03-03",
+    "total_leave_days": 3.0,
+    "status": "Open",
+    "docstatus": 0
+  }
+}
+```
+
+## Creating a document
+
+Create a new Leave Application with a POST request. Send the document fields as a JSON object:
+
+```bash
+curl -X POST https://hrms.localhost:8080/api/resource/Leave%20Application \
+  -H 'Authorization: token your_api_key:your_api_secret' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "doctype": "Leave Application",
+    "employee": "HR-EMP-00001",
+    "leave_type": "Casual Leave",
+    "from_date": "2024-04-10",
+    "to_date": "2024-04-12",
+    "reason": "Personal work"
+  }'
+```
+
+**Response:**
+
+```json
+{
+  "data": {
+    "name": "HR-LAP-2024-00042",
+    "employee": "HR-EMP-00001",
+    "leave_type": "Casual Leave",
+    "from_date": "2024-04-10",
+    "to_date": "2024-04-12",
+    "status": "Open",
+    "docstatus": 0
+  }
+}
+```
+
+## Updating a document
+
+Update fields on an existing document with a PUT request. You only need to send the fields you want to change:
+
+```bash
+curl -X PUT https://hrms.localhost:8080/api/resource/Leave%20Application/HR-LAP-2024-00042 \
+  -H 'Authorization: token your_api_key:your_api_secret' \
+  -H 'Content-Type: application/json' \
+  -d '{"reason": "Family event"}'
+```
+
+**Response:** The full updated document in the same format as GET.
+
+## Calling whitelisted methods
+
+Call a custom method with GET (read operations) or POST (write operations):
+
+```bash
+# GET example: fetch the user's default company
+curl https://hrms.localhost:8080/api/method/hrms.api.roster.get_default_company \
+  -H 'Authorization: token your_api_key:your_api_secret'
+
+# Response
+{ "message": "Frappe Technologies" }
+```
+
+```bash
+# POST example: fetch roster events
+curl -X POST https://hrms.localhost:8080/api/method/hrms.api.roster.get_events \
+  -H 'Authorization: token your_api_key:your_api_secret' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "month_start": "2024-03-01",
+    "month_end": "2024-03-31",
+    "employee_filters": {"department": "Engineering"},
+    "shift_filters": {}
+  }'
+```
+
+## Error responses
+
+Frappe returns standard HTTP status codes. Error details appear in the response body:
+
+```json
+{
+  "exc_type": "PermissionError",
+  "exc": "...",
+  "_server_messages": "[{\"message\": \"Not permitted\"}]"
+}
+```
+
+| Status code | Meaning |
+|-------------|--------|
+| `200` | Success |
+| `400` | Validation error or bad request |
+| `403` | Authentication failure or insufficient permissions |
+| `404` | Document not found |
+| `500` | Unhandled server error |

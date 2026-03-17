@@ -1,0 +1,180 @@
+---
+title: 'Regional overrides'
+description: 'How Frappe HR implements country-specific payroll and tax logic using regional overrides, and how to add support for a new country.'
+keywords: ['frappe hr', 'regional overrides', 'india', 'hra', 'tax', 'country-specific']
+---
+
+Frappe HR runs globally, but payroll rules, tax calculations, and statutory requirements differ by country. Regional overrides let you replace specific functions with country-specific implementations without touching the core codebase.
+
+## How regional overrides work
+
+The `regional_overrides` dictionary in `hooks.py` maps a **country name** to a set of function path substitutions. When Frappe HR calls a function that has a regional override registered for the current site's country, the framework calls the regional implementation instead.
+
+```python
+# hrms/hooks.py
+
+regional_overrides = {
+    "India": {
+        "hrms.hr.utils.calculate_annual_eligible_hra_exemption": "hrms.regional.india.utils.calculate_annual_eligible_hra_exemption",
+        "hrms.hr.utils.calculate_hra_exemption_for_period": "hrms.regional.india.utils.calculate_hra_exemption_for_period",
+        "hrms.hr.utils.calculate_tax_with_marginal_relief": "hrms.regional.india.utils.calculate_tax_with_marginal_relief",
+    },
+}
+```
+
+The key in each inner dict is the **canonical function path** — the path you call from application code. The value is the regional implementation that replaces it when the site's company country is `India`.
+
+<Note>
+  The country name must exactly match a country record in the Frappe `Country` DocType (e.g., `"India"`, `"United Arab Emirates"`).
+</Note>
+
+## Currently supported regions
+
+| Country | Directory | What it overrides |
+|---------|-----------|-------------------|
+| India | `hrms/regional/india/` | HRA exemption calculation, marginal tax relief |
+| United Arab Emirates | `hrms/regional/united_arab_emirates/` | Setup fixtures |
+
+## India example — HRA and marginal tax relief
+
+The India region overrides three payroll calculation functions. Below is the HRA exemption implementation from `hrms/regional/india/utils.py`.
+
+### `calculate_annual_eligible_hra_exemption`
+
+This function calculates the annual HRA (House Rent Allowance) exemption for an Indian employee under Section 10(13A) of the Income Tax Act:
+
+```python
+def calculate_annual_eligible_hra_exemption(doc):
+    basic_component, hra_component = frappe.db.get_value(
+        "Company", doc.company, ["basic_component", "hra_component"]
+    )
+
+    if not (basic_component and hra_component):
+        frappe.throw(
+            _("Please set Basic and HRA component in Company {0}").format(
+                get_link_to_form("Company", doc.company)
+            )
+        )
+
+    annual_exemption = monthly_exemption = hra_amount = basic_amount = 0
+
+    if hra_component and basic_component:
+        assignments = get_salary_assignments(doc.employee, doc.payroll_period)
+        # ... iterates salary structure assignments over the payroll period
+
+    return frappe._dict({
+        "hra_amount": hra_amount,
+        "annual_exemption": annual_exemption,
+        "monthly_exemption": monthly_exemption,
+    })
+```
+
+### `calculate_hra_exemption`
+
+The India-specific exemption uses the standard three-way minimum rule:
+
+```python
+def calculate_hra_exemption(
+    salary_structure, annual_basic, annual_hra, monthly_house_rent, rented_in_metro_city
+):
+    exemptions = []
+    # case 1: The actual amount allotted by the employer as the HRA.
+    exemptions.append(annual_hra)
+
+    # case 2: Actual rent paid less 10% of the basic salary.
+    actual_annual_rent = monthly_house_rent * 12
+    exemptions.append(flt(actual_annual_rent) - flt(annual_basic * 0.1))
+
+    # case 3: 50% of the basic salary for metro city (40% for non-metro).
+    exemptions.append(annual_basic * 0.5 if rented_in_metro_city else annual_basic * 0.4)
+
+    # return minimum of 3 cases
+    return min(exemptions)
+```
+
+### `calculate_tax_with_marginal_relief`
+
+Applies marginal relief for taxpayers whose income falls between the tax relief limit and the marginal relief limit:
+
+```python
+def calculate_tax_with_marginal_relief(tax_slab, tax_amount, annual_taxable_earning):
+    """
+    Returns the tax payable after applying marginal relief (if applicable).
+    If taxable income is between tax relief limit and marginal relief limit,
+    and tax payable on income is more than income excess over tax relief,
+    then tax payable is reduced to just the excess income.
+    """
+    if tax_slab.get("marginal_relief_limit"):
+        tax_relief_limit = tax_slab.tax_relief_limit or 0
+        marginal_relief_limit = tax_slab.marginal_relief_limit or 0
+
+        if annual_taxable_earning > tax_relief_limit and annual_taxable_earning < marginal_relief_limit:
+            income_excess_over_tax_relief = annual_taxable_earning - tax_slab.tax_relief_limit
+
+            if income_excess_over_tax_relief < tax_amount:
+                tax_amount = income_excess_over_tax_relief  # marginal relief applies
+
+    return tax_amount
+```
+
+## Adding a new regional override
+
+<Steps>
+  <Step title="Create the regional module directory">
+    Create a directory under `hrms/regional/` named after your country (snake_case):
+
+    ```
+    hrms/regional/
+    └── germany/
+        ├── __init__.py
+        ├── setup.py
+        └── utils.py
+    ```
+  </Step>
+
+  <Step title="Identify the function to override">
+    Find the canonical function path in `hrms/hr/utils.py` or elsewhere that you need to replace for your country. For example, if you need to override tax calculation:
+
+    ```
+    hrms.hr.utils.calculate_tax_with_marginal_relief
+    ```
+  </Step>
+
+  <Step title="Implement the regional function">
+    Write your country-specific implementation in `hrms/regional/germany/utils.py`. The function signature must match the canonical function exactly:
+
+    ```python
+    # hrms/regional/germany/utils.py
+
+    import frappe
+
+    def calculate_tax_with_marginal_relief(tax_slab, tax_amount, annual_taxable_earning):
+        # Germany-specific tax relief logic
+        ...
+        return tax_amount
+    ```
+  </Step>
+
+  <Step title="Register the override in hooks.py">
+    Add an entry to `regional_overrides` in `hrms/hooks.py`:
+
+    ```python
+    regional_overrides = {
+        "India": {
+            # existing India overrides ...
+        },
+        "Germany": {
+            "hrms.hr.utils.calculate_tax_with_marginal_relief": "hrms.regional.germany.utils.calculate_tax_with_marginal_relief",
+        },
+    }
+    ```
+  </Step>
+
+  <Step title="Add setup fixtures (optional)">
+    If your region needs fixtures (salary components, tax slabs), add a `setup.py` with a `setup()` function. Frappe HR calls these during app installation for sites with the matching country.
+  </Step>
+</Steps>
+
+<Tip>
+  Look at `hrms/regional/india/setup.py` and `hrms/regional/united_arab_emirates/setup.py` for reference implementations of regional setup functions.
+</Tip>

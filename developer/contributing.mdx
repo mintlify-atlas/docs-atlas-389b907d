@@ -1,0 +1,142 @@
+---
+title: 'Contributing'
+description: 'How to set up a development environment, run tests, follow code style rules, and submit pull requests to Frappe HR.'
+keywords: ['frappe hr', 'contributing', 'pull request', 'tests', 'pre-commit', 'commitlint']
+---
+
+Frappe HR is an open-source project and contributions are welcome. Before you open a pull request, follow the steps below to make sure your change is ready for review.
+
+## Set up your development environment
+
+Follow the [local setup guide](/developer/local-setup) to get a running development bench, then fork the `hrms` repository on GitHub and replace the `apps/hrms` remote with your fork:
+
+```bash
+cd ~/frappe-bench/apps/hrms
+git remote set-url origin https://github.com/YOUR_USERNAME/hrms.git
+git remote add upstream https://github.com/frappe/hrms.git
+```
+
+## Creating a branch
+
+Always branch off `develop` (the default development branch). The `develop` branch is protected by a pre-commit hook that prevents direct commits:
+
+```bash
+git fetch upstream
+git checkout -b feat/my-feature upstream/develop
+```
+
+Use a descriptive branch name that reflects the change type and scope (e.g., `fix/leave-balance-calculation`, `feat/shift-swap-api`).
+
+## Code style
+
+Frappe HR uses [pre-commit](https://pre-commit.com/) to enforce code quality before every commit. Install the hooks once after cloning:
+
+```bash
+pip install pre-commit
+pre-commit install
+```
+
+The hooks defined in `.pre-commit-config.yaml` run automatically on `git commit`:
+
+| Hook | What it checks |
+|------|----------------|
+| `trailing-whitespace` | Trailing whitespace in Python/JS/Vue/CSS files |
+| `check-yaml` | YAML syntax |
+| `no-commit-to-branch` | Prevents direct commits to `develop` |
+| `check-merge-conflict` | Merge conflict markers |
+| `check-ast` | Python syntax errors |
+| `prettier` | JavaScript, TypeScript, Vue, CSS, and SCSS formatting |
+| `ruff` | Python linting (with auto-fix) |
+| `ruff-format` | Python code formatting |
+
+You can also run all hooks manually without committing:
+
+```bash
+pre-commit run --all-files
+```
+
+### Python style
+
+Frappe HR targets Python 3.10+ and uses [ruff](https://docs.astral.sh/ruff/) for linting and formatting. The configuration lives in `pyproject.toml`:
+
+- **Line length:** 110 characters
+- **Quote style:** double quotes
+- **Indent style:** tabs
+- **Import order:** `future` → `standard-library` → `third-party` → `frappe` → `erpnext` → `hrms` → `first-party`
+
+## Running tests
+
+Run the full Frappe HR test suite against your development site:
+
+```bash
+bench --site hrms.localhost run-tests --app hrms
+```
+
+To run tests for a specific module:
+
+```bash
+bench --site hrms.localhost run-tests --app hrms --module hrms.hr.doctype.leave_application.test_leave_application
+```
+
+The CI pipeline (`.github/workflows/ci.yml`) runs the full suite in parallel across two containers using:
+
+```bash
+bench --site test_site run-parallel-tests --app hrms --total-builds 2 --build-number 1
+```
+
+<Note>
+  All tests must pass before a pull request can be merged. The CI workflow runs on every pull request and nightly on the `develop` branch.
+</Note>
+
+## Commit message conventions
+
+Frappe HR enforces the [Conventional Commits](https://www.conventionalcommits.org/) specification via `commitlint`. The allowed commit types, from `commitlint.config.js`, are:
+
+| Type | When to use |
+|------|-------------|
+| `feat` | A new feature |
+| `fix` | A bug fix |
+| `docs` | Documentation only |
+| `refactor` | Code change that neither fixes a bug nor adds a feature |
+| `test` | Adding or updating tests |
+| `perf` | Performance improvement |
+| `style` | Formatting, missing semicolons, etc. |
+| `build` | Build system or external dependency changes |
+| `ci` | CI configuration changes |
+| `chore` | Other changes that don't modify src or test files |
+| `revert` | Reverts a previous commit |
+| `patch` | Small patches |
+
+Examples:
+
+```
+feat: add shift swap API endpoint
+fix: correct leave balance calculation for partial days
+docs: update regional overrides guide
+refactor: extract HRA calculation into separate function
+```
+
+The type must be **lower-case** and the subject must not be empty.
+
+## Submitting a pull request
+
+Before opening a PR, review the checklist in `.github/PULL_REQUEST_TEMPLATE.md`:
+
+1. Target the correct branch — usually `develop`.
+2. The PR title follows the commit convention (`type: description`).
+3. All tests pass locally.
+4. All business logic and validations are on the server side.
+5. Documentation is updated where needed.
+6. Include `closes #ISSUE_NUMBER` in the PR description to auto-close the related issue.
+
+<Tip>
+  Add screenshots or screen recordings for UI changes. Reviewers find visual evidence of expected vs. actual behaviour very helpful.
+</Tip>
+
+## Getting help
+
+If you are stuck:
+
+- Ask on the [Frappe Forum](https://discuss.frappe.io/)
+- Join the [Telegram group](https://t.me/frappehr) for Frappe HR
+- Browse [Frappe School](https://frappe.school) for video courses on the framework

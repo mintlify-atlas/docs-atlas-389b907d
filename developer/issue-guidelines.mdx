@@ -1,0 +1,129 @@
+---
+title: 'Issue guidelines'
+description: 'How to report bugs, request features, and responsibly disclose security vulnerabilities in Frappe HR.'
+keywords: ['frappe hr', 'bug report', 'feature request', 'security', 'issue guidelines']
+---
+
+The Frappe HR issue tracker on GitHub is for **bug reports** and **feature requests** only. For general questions and support, use the channels listed at the bottom of this page.
+
+## Before you open an issue
+
+- Search [existing issues](https://github.com/frappe/hrms/issues) to avoid duplicates. Duplicate issues are closed and redirected to the original discussion.
+- Check the [documentation](https://docs.frappe.io/hr) — your question may already be answered.
+- For general support questions, use the [Frappe Forum](https://discuss.frappe.io) or the [Telegram group](https://t.me/frappehr).
+
+## Reporting a bug
+
+Use the [Bug Report template](https://github.com/frappe/hrms/issues/new?template=bug_report.yaml) on GitHub. A good bug report makes it easy for maintainers to reproduce and fix the issue quickly.
+
+### What to include
+
+<AccordionGroup>
+  <Accordion title="Description of the bug">
+    Describe what happened and what you expected to happen. If possible, include screenshots or screen recordings. Be specific — vague reports like "leaves are broken" are difficult to act on.
+  </Accordion>
+
+  <Accordion title="Steps to reproduce">
+    Provide a numbered list of exact steps that reliably reproduce the bug. The easier it is to reproduce, the faster it will be fixed.
+
+    Example:
+    1. Go to **HR > Leaves > Leave Application > New**.
+    2. Set employee to `HR-EMP-00001`.
+    3. Set leave type to `Casual Leave`, from date `2024-03-01`, to date `2024-03-03`.
+    4. Click **Save**.
+    5. Observe the error in the browser console.
+  </Accordion>
+
+  <Accordion title="Version information">
+    Always include exact version numbers. You can find these in **Help > About** in Frappe Desk:
+
+    ```
+    Frappe version -
+    ERPNext version -
+    Frappe HR version -
+    ```
+  </Accordion>
+
+  <Accordion title="Affected module">
+    Select the affected module from the dropdown in the bug report form:
+    - **HR** — leaves, attendance, expense claims, recruitment, appraisals, etc.
+    - **Payroll** — salary structures, salary slips, payroll entries, tax.
+    - **Other** — anything outside these two modules.
+  </Accordion>
+
+  <Accordion title="Installation method">
+    Specify how you installed Frappe HR:
+    - Docker
+    - Easy install script
+    - Manual bench install
+    - Frappe Cloud
+  </Accordion>
+
+  <Accordion title="Logs and stack traces">
+    Paste the full error message, stack trace, or relevant log output. You can find server logs with:
+
+    ```bash
+    # From your bench directory
+    tail -f logs/frappe.log
+    tail -f logs/worker.log
+    ```
+
+    Browser console errors are also useful for UI bugs.
+  </Accordion>
+</AccordionGroup>
+
+<Note>
+  If you believe you know the cause of the bug, mention it in the report. Even better — open a pull request with a fix and link it to the issue.
+</Note>
+
+## Requesting a feature
+
+Use the [Feature Request template](https://github.com/frappe/hrms/issues/new?template=feature_request.yaml) on GitHub.
+
+A strong feature request answers these questions:
+
+1. **What problem does it solve?** Describe the current limitation or pain point. Be specific about workflows that are currently impossible or cumbersome.
+2. **What is the proposed solution?** Describe the feature you want. Include mockups or examples if you have them.
+3. **What alternatives have you considered?** Explain other ways you have tried to solve the problem and why they did not work.
+4. **How many users does it affect?** Features that affect many users or are core to common workflows are prioritised higher.
+
+<Warning>
+  The Frappe team receives many feature requests and cannot implement all of them. Prioritisation is based on the product roadmap and the organisation's goals. If you need a feature urgently, consider:
+
+  - Engaging a [certified Frappe partner](https://frappe.io/partners)
+  - Posting to the [developer community forum](https://discuss.frappe.io/c/developers/5)
+  - Reaching out via the [Frappe HR Telegram group](https://t.me/frappehr)
+</Warning>
+
+## Reporting a security vulnerability
+
+**Do not open a public GitHub issue for security vulnerabilities.**
+
+Report security vulnerabilities through the responsible disclosure process at:
+
+**[erpnext.com/security](https://erpnext.com/security)**
+
+Provide as much detail as possible: affected versions, reproduction steps, and potential impact. The security team will acknowledge your report and work with you on a fix before public disclosure.
+
+## Code of conduct
+
+All interactions on the Frappe HR issue tracker are governed by the [Code of Conduct](https://github.com/frappe/hrms/blob/develop/CODE_OF_CONDUCT.md). By submitting an issue, you agree to follow it.
+
+Keep interactions respectful and constructive. Maintainers are volunteers and community members — please be patient.
+
+## Other support channels
+
+<CardGroup cols={2}>
+  <Card title="Frappe Forum" icon="comments" href="https://discuss.frappe.io">
+    Community forum for questions, help requests, and general discussion about Frappe and ERPNext.
+  </Card>
+  <Card title="Telegram group" icon="paper-plane" href="https://t.me/frappehr">
+    Real-time help from the Frappe HR community.
+  </Card>
+  <Card title="Documentation" icon="book" href="https://docs.frappe.io/hr">
+    Official documentation covering all Frappe HR modules and features.
+  </Card>
+  <Card title="Frappe School" icon="graduation-cap" href="https://frappe.school">
+    Video courses on the Frappe Framework and ERPNext from maintainers and community contributors.
+  </Card>
+</CardGroup>

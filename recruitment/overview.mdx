@@ -1,0 +1,66 @@
+---
+title: "Recruitment"
+description: "Manage the full hiring pipeline from headcount planning through job offers and employee onboarding."
+keywords: ["recruitment", "hiring", "job opening", "job applicant", "interview", "job offer", "staffing plan"]
+---
+
+Frappe HR provides a structured end-to-end recruitment pipeline. You start with a Staffing Plan to authorise headcount, raise a Job Requisition when a need arises, post a Job Opening (which publishes automatically to your website), track applicants, run structured interviews, and finally extend a Job Offer that can be converted directly into an Employee record.
+
+## Recruitment pipeline
+
+Each stage gates the next, giving HR managers full visibility and control over every hire.
+
+```
+Staffing Plan → Job Requisition → Job Opening → Job Applicant → Interview → Job Offer → Employee
+```
+
+| Stage | DocType | Purpose |
+|---|---|---|
+| 1 | **Staffing Plan** | Authorise headcount and budget by designation and period |
+| 2 | **Job Requisition** | Internal approval request before a role is posted |
+| 3 | **Job Opening** | Published role — optionally visible on your public website |
+| 4 | **Job Applicant** | Candidate record linked to a Job Opening |
+| 5 | **Interview** | Scheduled interview session with one or more interviewers |
+| 6 | **Job Offer** | Formal offer with negotiated terms sent to the candidate |
+| 7 | **Employee** | Created from an accepted Job Offer |
+
+## Pages in this section
+
+<CardGroup cols={2}>
+  <Card title="Job openings" icon="briefcase" href="/recruitment/job-openings">
+    Staffing plans, job requisitions, posting openings to your website, templates, applicant tracking, and employee referrals
+  </Card>
+  <Card title="Interviews" icon="comments" href="/recruitment/interviews">
+    Interview types, rounds, scheduling, feedback collection, and automated reminders
+  </Card>
+  <Card title="Job offers" icon="file-signature" href="/recruitment/job-offers">
+    Creating offers with terms, templates, capturing acceptance, and converting to an Employee record
+  </Card>
+</CardGroup>
+
+## Key concepts
+
+<AccordionGroup>
+  <Accordion title="Staffing Plan">
+    A Staffing Plan covers a date range and a company (optionally scoped to a department). Its `staffing_details` table lists each `designation`, the number of `vacancies`, `estimated_cost_per_position`, and read-only computed fields for `current_count` (active employees in that role) and `current_openings` (existing open Job Openings). The plan must be submitted before it can gate Job Openings. Parent companies can define plans that cascade down to subsidiaries.
+  </Accordion>
+  <Accordion title="Job Requisition">
+    A Job Requisition is an internal request raised by an employee (`requested_by`) before a role is advertised. It carries `designation`, `no_of_positions`, `expected_compensation`, and an optional `expected_by` date. HR reviews the requisition and sets the status to **Open & Approved** before a Job Opening is created from it. Closing the resulting Job Opening automatically sets the requisition status to **Filled**.
+  </Accordion>
+  <Accordion title="Job Opening">
+    Job Opening extends the Frappe `WebsiteGenerator`, so toggling `publish` on a record generates a public URL under `/jobs/{company}/{job-title}`. The opening references its Staffing Plan and the number of `planned_vacancies`. Setting a `closes_on` date causes the opening to close automatically via a daily scheduler job. When the opening is closed, the linked Job Requisition is marked **Filled**.
+  </Accordion>
+  <Accordion title="Job Applicant">
+    Applicants are linked to a Job Opening via `job_title`. Each applicant has a `status` of **Open**, **Replied**, **Hold**, **Accepted**, or **Rejected**, a `source` (linked to Job Applicant Source), an `applicant_rating`, and optional resume fields. When an applicant comes through an Employee Referral, the `source` is set to **Employee Referral** and the `source_name` field identifies the referring employee.
+  </Accordion>
+  <Accordion title="Interview">
+    An Interview links a Job Applicant to an Interview Round and is scheduled with `scheduled_on`, `from_time`, and `to_time`. Interviewers submit Interview Feedback records with per-skill ratings and an overall `result` of **Cleared** or **Rejected**. The average of all feedback ratings is aggregated back onto the Interview. The document is submittable — only **Cleared** or **Rejected** interviews can be submitted. On submission, you are prompted to update the applicant's status.
+  </Accordion>
+  <Accordion title="Job Offer">
+    A Job Offer is a submittable document that carries offer terms in the `offer_terms` child table. Status flows through **Awaiting Response → Accepted / Rejected**. Changing the status automatically syncs the linked Job Applicant. An accepted offer exposes a **Create Employee** button that maps `applicant_name` to `employee_name` and `offer_date` to `scheduled_confirmation_date`.
+  </Accordion>
+</AccordionGroup>
+
+<Note>
+  The `HR User` role can create and manage Job Openings, Job Applicants, and Interviews. `HR Manager` is required to submit Staffing Plans. Only users with the `Interviewer` role can submit Interview Feedback.
+</Note>

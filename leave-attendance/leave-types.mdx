@@ -1,0 +1,147 @@
+---
+title: 'Leave types'
+description: 'Create and configure leave types with carry-forward, earned leave, compensatory, and encashment rules.'
+keywords: ['leave type', 'earned leave', 'carry forward', 'leave encashment', 'compensatory leave', 'leave without pay']
+---
+
+A Leave Type defines the rules for a single category of leave. Every leave allocation and application must reference a Leave Type. Frappe HR ships without any default leave types — you create the ones your company needs.
+
+## Creating a leave type
+
+Go to **HR > Leaves > Leave Type > New**.
+
+<Steps>
+  <Step title="Name the leave type">
+    Enter a unique **Leave Type Name** (the `leave_type_name` field). This name appears in all allocation and application forms. Examples: `Annual Leave`, `Sick Leave`, `Casual Leave`.
+  </Step>
+
+  <Step title="Set application limits">
+    - **Maximum Leave Allocation Allowed per Leave Period** (`max_leaves_allowed`): The ceiling on how many days can be allocated to an employee in one period. Leave zero to impose no limit.
+    - **Allow Leave Application After (Working Days)** (`applicable_after`): Minimum working days since the date of joining before an employee can apply. Useful for probation periods.
+    - **Maximum Consecutive Leaves Allowed** (`max_continuous_days_allowed`): Prevents employees from taking more than this many days in a single application.
+  </Step>
+
+  <Step title="Configure behavior flags">
+    | Field | Description |
+    |---|---|
+    | `is_carry_forward` | Unused leaves roll over to the next allocation period. |
+    | `is_lwp` | Leave Without Pay — attendance is marked but salary is deducted. Cannot be combined with `is_ppl`. |
+    | `is_ppl` | Partially Paid Leave — set `fraction_of_daily_salary_per_leave` (between 0 and 1) to control how much salary is paid per day of leave. |
+    | `is_optional_leave` | Company-permitted holiday that employees may optionally take. |
+    | `allow_negative` | Allows leave balance to go below zero. |
+    | `allow_over_allocation` | Allows allocating more days than there are days in the allocation period. |
+    | `include_holiday` | Counts holidays that fall within the leave dates as leave days. |
+    | `is_compensatory` | Marks this as a compensatory leave type (see below). |
+  </Step>
+</Steps>
+
+<Note>
+  `is_lwp` and `is_ppl` are mutually exclusive. If you enable one, the other is hidden. Similarly, `is_compensatory` and `is_earned_leave` cannot both be enabled on the same leave type.
+</Note>
+
+## Carry-forward settings
+
+When `is_carry_forward` is enabled, a collapsible **Carry Forward** section appears with two fields:
+
+- **Maximum Carry Forwarded Leaves** (`maximum_carry_forwarded_leaves`): Caps how many unused days can be carried over. Leave blank for no cap.
+- **Expire Carry Forwarded Leaves (Days)** (`expire_carry_forwarded_leaves_after_days`): Carried-forward leaves expire this many days after the new allocation period starts.
+
+## Earned leave
+
+Earned leaves accrue incrementally over the year rather than being granted all at once. Enable the **Earned Leave** section by checking `is_earned_leave`.
+
+| Field | Description |
+|---|---|
+| `earned_leave_frequency` | How often leaves are allocated: `Monthly`, `Quarterly`, `Half-Yearly`, or `Yearly`. |
+| `rounding` | Rounding rule for fractional leaves: `0.25`, `0.5`, `1.0`, or no rounding. |
+| `allocate_on_day` | The day within the period when leaves are credited: `First Day`, `Last Day`, or `Date of Joining`. |
+
+The scheduler runs `allocate_earned_leaves` to credit leaves to each active allocation according to this schedule. When you create a Leave Policy Assignment, an **Earned Leave Schedule** table is generated in the resulting Leave Allocation, showing each future allocation date and the number of leaves to be credited.
+
+<Tip>
+  If you reduce `max_leaves_allowed` on an earned leave type after allocations already exist for the current period, Frappe HR warns you that the scheduler may allocate an incorrect number of leaves going forward.
+</Tip>
+
+## Compensatory leave
+
+Compensatory leave is granted when an employee works on a holiday or rest day. Enable `is_compensatory` on the leave type.
+
+Employees submit a **Compensatory Leave Request** with:
+
+- `work_from_date` and `work_end_date`: The dates worked.
+- `leave_type`: Must be a leave type with `is_compensatory` enabled.
+- `reason`: A text explanation.
+- Optional `half_day` and `half_day_date` if only half a day was worked.
+
+When the request is submitted, Frappe HR automatically creates or updates the Leave Allocation for the employee, adding the compensatory days.
+
+<Warning>
+  Compensatory leave allocation is created at submission time. Cancelling the request cancels the linked Leave Allocation.
+</Warning>
+
+## Leave encashment
+
+Leave encashment allows employees to receive salary in lieu of unused leave days. Configure it in the **Encashment** section:
+
+| Field | Description |
+|---|---|
+| `allow_encashment` | Enables encashment for this leave type. |
+| `earning_component` | The Salary Component used to pay out the encashed leaves (link to `Salary Component`). |
+| `max_encashable_leaves` | Maximum number of days that can be encashed. |
+| `non_encashable_leaves` | Days that must remain in the balance and cannot be encashed. |
+
+**Example:** An employee has 10 days of Annual Leave balance. With `non_encashable_leaves = 4` and `max_encashable_leaves = 8`, the employee can encash up to 6 days (balance minus non-encashable), subject to the maximum cap.
+
+To process encashment, go to **HR > Leaves > Leave Encashment** and create a record linking the employee, leave type, and leave allocation.
+
+## Reference: Leave Type field summary
+
+<AccordionGroup>
+  <Accordion title="General fields">
+    | Field | Type | Description |
+    |---|---|---|
+    | `leave_type_name` | Data | Unique name. Required. |
+    | `max_leaves_allowed` | Float | Max allocation per period. |
+    | `applicable_after` | Int | Working days before employee can apply. |
+    | `max_continuous_days_allowed` | Int | Max consecutive days per application. |
+  </Accordion>
+
+  <Accordion title="Behavior flags">
+    | Field | Type | Description |
+    |---|---|---|
+    | `is_carry_forward` | Check | Roll over unused leaves. |
+    | `is_lwp` | Check | Leave Without Pay. |
+    | `is_ppl` | Check | Partially Paid Leave. |
+    | `fraction_of_daily_salary_per_leave` | Float | Salary fraction paid per PPL day (0–1). |
+    | `is_optional_leave` | Check | Optional company holiday. |
+    | `allow_negative` | Check | Allow negative balance. |
+    | `allow_over_allocation` | Check | Allow allocation beyond period days. |
+    | `include_holiday` | Check | Count holidays within leave as leave days. |
+    | `is_compensatory` | Check | Compensatory leave type. |
+  </Accordion>
+
+  <Accordion title="Carry-forward fields">
+    | Field | Type | Description |
+    |---|---|---|
+    | `maximum_carry_forwarded_leaves` | Float | Cap on carry-forward days. |
+    | `expire_carry_forwarded_leaves_after_days` | Int | Expiry in days after period start. |
+  </Accordion>
+
+  <Accordion title="Earned leave fields">
+    | Field | Type | Description |
+    |---|---|---|
+    | `is_earned_leave` | Check | Enable incremental accrual. |
+    | `earned_leave_frequency` | Select | Monthly / Quarterly / Half-Yearly / Yearly. |
+    | `rounding` | Select | Rounding for fractional leaves. |
+    | `allocate_on_day` | Select | First Day / Last Day / Date of Joining. |
+  </Accordion>
+
+  <Accordion title="Encashment fields">
+    | Field | Type | Description |
+    |---|---|---|
+    | `allow_encashment` | Check | Enable encashment. |
+    | `earning_component` | Link | Salary Component for payout. |
+    | `max_encashable_leaves` | Int | Maximum encashable days. |
+    | `non_encashable_leaves` | Int | Days exempt from encashment. |
+  </Accordion>
+</AccordionGroup>

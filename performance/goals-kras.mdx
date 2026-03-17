@@ -1,0 +1,146 @@
+---
+title: "Goals and KRAs"
+description: "Define Key Result Areas, create employee goals, track progress, and understand how goal completion flows into appraisal scores."
+keywords: ["KRA", "key result area", "goal", "goal progress", "appraisal score", "frappe hr"]
+---
+
+KRAs (Key Result Areas) define the broad areas of responsibility an employee is accountable for. Goals are the specific, measurable objectives that sit underneath each KRA. Together they form the goal-based scoring component of an appraisal.
+
+## Key Result Areas (KRAs)
+
+### What a KRA is
+
+A KRA record is a named area of responsibility — for example, "Product Quality", "Customer Satisfaction", or "Revenue Growth". KRAs are defined once and reused across Appraisal Templates, Appraisals, and Goal documents.
+
+### Creating a KRA
+
+Go to **HR > Performance > KRA > New**.
+
+| Field | Description |
+|---|---|
+| **Title** | Unique name for the KRA. This value is used as the document name. |
+| **Description** | Optional. Clarifies what the KRA covers. |
+
+Save. The KRA is now available as a lookup value in Appraisal Templates, Appraisals, and Goals.
+
+### Assigning KRAs by designation
+
+KRAs are linked to roles through the Appraisal Template:
+
+1. Open or create an **Appraisal Template**.
+2. In the **KRAs** table, add one row per KRA relevant to the role.
+3. Set a `Weightage (%)` for each KRA. All rows must total 100%.
+4. Assign the template to one or more Designations.
+
+When an Appraisal is created for an employee, the KRAs from their template are copied into the Appraisal's **KRA vs Goals** table (`appraisal_kra`), along with each KRA's weightage.
+
+---
+
+## Goals
+
+### Goal fields
+
+Go to **HR > Performance > Goal > New**.
+
+| Field | Type | Description |
+|---|---|---|
+| **Goal** (`goal_name`) | Data | The name of the goal. Required. |
+| **Employee** | Link | The employee who owns this goal. Set only once. |
+| **Start Date** | Date | Start of the goal period. Defaults to the linked cycle's start date. |
+| **End Date** | Date | End of the goal period. Defaults to the linked cycle's end date. |
+| **Progress** | Percent | Completion percentage (0–100). Manually updated by the employee or via the tree view. |
+| **Status** | Select | Auto-set based on progress: `Pending` (0%), `In Progress` (1–99%), `Completed` (100%), `Archived`, `Closed`. |
+| **Is Group** | Check | Marks this goal as a parent node. Group goal progress is the average of its children; it cannot be manually edited. |
+| **Parent Goal** | Link | Nest this goal under another goal owned by the same employee with the same KRA and cycle. |
+| **Appraisal Cycle** | Link | Links the goal to a cycle so it feeds into the appraisal score. Set only once. |
+| **KRA** | Link | The Key Result Area this goal belongs to. Required when an Appraisal Cycle is set; auto-inherited from the parent goal when nesting. |
+| **Description** | Text Editor | Optional detail or acceptance criteria. |
+
+<Note>
+  If a goal has a **Parent Goal**, the KRA and Appraisal Cycle fields are inherited from the parent and cannot be changed independently. Changing the KRA on a group (parent) goal cascades the update to all child goals automatically.
+</Note>
+
+### Creating a goal
+
+<Steps>
+  <Step title="Open a new Goal">
+    Navigate to **HR > Performance > Goal > New**, or open the Goal Tree view and click **Add Child**.
+  </Step>
+  <Step title="Set the employee and dates">
+    Select the **Employee**. The **Start Date** and **End Date** populate automatically from the selected Appraisal Cycle, but you can override them for goals with a shorter timeframe.
+  </Step>
+  <Step title="Link to an Appraisal Cycle and KRA">
+    Select the **Appraisal Cycle** this goal belongs to. Then select the **KRA**. This pairing is what connects the goal's progress to the KRA's score in the Appraisal.
+  </Step>
+  <Step title="Save">
+    Save the goal. Its status is set to `Pending` and progress starts at 0%.
+  </Step>
+</Steps>
+
+### Nesting goals (group goals)
+
+Goals support a tree hierarchy. To create a sub-goal:
+
+1. Open or create a goal and enable **Is Group** (marks it as a parent node).
+2. Create a child goal and set its **Parent Goal** to the group goal.
+3. The child inherits `KRA` and `Appraisal Cycle` from the parent.
+4. As you update child goal progress, the parent's progress automatically recalculates as the average of all non-archived children.
+
+You can also manage the hierarchy from the **Goal Tree** view (the tree icon in the Goal list).
+
+---
+
+## Tracking goal progress
+
+### Updating progress
+
+Update the **Progress** field on a Goal at any time (0–100%). Saving triggers:
+
+1. **Status update** — the goal's `status` is automatically set based on the progress value.
+2. **Parent rollup** — if the goal has a parent, the parent's progress recalculates as the average of all non-archived sibling goals.
+3. **Appraisal update** — if the goal is linked to an Appraisal Cycle, Frappe HR finds the corresponding Appraisal and recalculates the goal score for the relevant KRA row.
+
+### Archiving goals
+
+Set a goal's status to **Archived** to exclude it from progress calculations. Archived goals do not count toward the parent's average or the KRA's goal completion percentage.
+
+---
+
+## How goals feed into the appraisal score
+
+This is the scoring chain from goal progress to final appraisal score:
+
+<Steps>
+  <Step title="Goal progress per KRA">
+    For each KRA row in the Appraisal's `appraisal_kra` table, Frappe HR queries all non-archived, root-level Goals (no `parent_goal`) owned by that employee in that cycle and tagged to that KRA. It averages their `progress` values to get `goal_completion` (a percentage).
+  </Step>
+  <Step title="Weighted goal score per KRA">
+    Each KRA row's `goal_score` = `goal_completion × per_weightage / 100`. This gives a weighted contribution to the total.
+  </Step>
+  <Step title="Total goal score (out of 5)">
+    The sum of all KRA `goal_score` values represents the overall goal completion percentage (0–100). This is then converted to a score out of 5: `total_score = goal_score_percentage / 20`.
+  </Step>
+  <Step title="Final score">
+    The `total_score` feeds into the final score calculation alongside the average feedback score and the self-appraisal score.
+  </Step>
+</Steps>
+
+### Score example
+
+Suppose an employee has two KRAs:
+
+| KRA | Weightage | Goal completion | Goal score (weighted) |
+|---|---|---|---|
+| Customer Satisfaction | 60% | 80% | 48.00 |
+| Revenue Growth | 40% | 50% | 20.00 |
+| **Total** | **100%** | — | **68.00** |
+
+Goal score percentage = 68. Total score (out of 5) = 68 / 20 = **3.40**.
+
+### Manual rating mode
+
+If the Appraisal Cycle's **KRA Evaluation Method** is set to `Manual Rating`, the Appraisal uses a **Goals** table (`goals` field) instead of the automated KRA table. An appraiser enters a numeric **Score** (1–5) and a **Weightage (%)** for each goal row directly. The `score_earned` = `score × per_weightage / 100` and the total is summed.
+
+<Tip>
+  Use manual rating mode when employees work on projects that don't map cleanly to tracked goals, or when you want appraisers to exercise direct judgment rather than deriving scores from progress data.
+</Tip>

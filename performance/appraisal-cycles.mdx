@@ -1,0 +1,150 @@
+---
+title: "Appraisal cycles"
+description: "Create appraisal templates, configure review cycles, add appraisees, generate individual appraisals, and close a completed cycle."
+keywords: ["appraisal cycle", "appraisal template", "KRA weightage", "scoring", "final score formula", "frappe hr"]
+---
+
+An Appraisal Cycle defines the time window and scoring rules for a round of performance reviews. Before you create a cycle, you need an Appraisal Template — a reusable definition of what will be measured and how heavily each area is weighted.
+
+## Creating an Appraisal Template
+
+Go to **HR > Performance > Appraisal Template > New**.
+
+| Field | Description |
+|---|---|
+| **Appraisal Template Title** | A unique name for this template (e.g. "Engineering — Senior"). Used to auto-name the document. |
+| **Description** | Optional. Shown to appraisers for context. |
+| **KRAs** (`goals` table) | One row per KRA. Each row links a KRA record and sets a `Weightage (%)`. All rows must sum to 100. |
+| **Rating Criteria** (`rating_criteria` table) | One row per feedback dimension (e.g. "Communication", "Ownership"). Each row links an Employee Feedback Criteria record and sets a `Weightage (%)`. All rows must sum to 100. |
+
+<Steps>
+  <Step title="Add KRAs">
+    In the **KRAs** table, click **Add Row**. Select a KRA from the lookup (or create one via **HR > Performance > KRA**). Enter the `Weightage (%)`. Repeat for each KRA. The total must reach 100% before you can save.
+  </Step>
+  <Step title="Add rating criteria">
+    In the **Rating Criteria** table, click **Add Row**. Select an Employee Feedback Criteria record (e.g. "Problem Solving"). Set its `Weightage (%)`. Repeat. Total must be 100%.
+  </Step>
+  <Step title="Link template to a Designation">
+    Open the Designation record (e.g. **Setup > Designation > Senior Engineer**) and set the **Appraisal Template** field. When you later use **Get Employees** on a cycle, Frappe HR automatically assigns this template to every employee with that designation.
+  </Step>
+</Steps>
+
+<Tip>
+  You can assign the same template to multiple designations and reuse it across cycles. Templates are not cycle-specific.
+</Tip>
+
+---
+
+## Creating an Appraisal Cycle
+
+Go to **HR > Performance > Appraisal Cycle > New**.
+
+### Overview tab
+
+| Field | Description |
+|---|---|
+| **Cycle Name** | A unique identifier for this cycle (e.g. "H1 2025 Engineering Review"). Used to name the document. |
+| **Company** | The company this cycle applies to. |
+| **Start Date** | First day of the review period. |
+| **End Date** | Last day of the review period. |
+| **Status** | Read-only. Transitions through `Not Started → In Progress → Completed`. |
+| **Description** | Optional summary displayed on the cycle record. |
+
+### Settings section
+
+| Field | Description |
+|---|---|
+| **KRA Evaluation Method** | `Automated Based on Goal Progress` (default) — goal scores are calculated from the `progress` field on linked Goal documents. `Manual Rating` — appraisers enter scores directly in the Appraisal's **Goals** table. |
+| **Calculate Final Score based on Formula** | When enabled, reveals the **Final Score Formula** code field. |
+| **Final Score Formula** | A Python expression evaluated per appraisal. Available variables: `goal_score`, `average_feedback_score`, `self_appraisal_score`, plus all fields from the Appraisal Cycle and Employee documents. |
+
+<Note>
+  You cannot change the **KRA Evaluation Method** after appraisals have been created for the cycle. Plan the scoring method before generating appraisals.
+</Note>
+
+### Final score formula
+
+By default, the final score is the simple average:
+
+```
+final_score = (goal_score + average_feedback_score + self_appraisal_score) / 3
+```
+
+To apply a custom weighting — for example, 50% goal score, 30% feedback, 20% self-appraisal — enable **Calculate Final Score based on Formula** and enter:
+
+```python
+(goal_score * 0.5) + (average_feedback_score * 0.3) + (self_appraisal_score * 0.2)
+```
+
+---
+
+## Adding appraisees to the cycle
+
+Switch to the **Applicable For** tab.
+
+<Steps>
+  <Step title="Set filters (optional)">
+    Use the **Branch**, **Department**, and **Designation** filters to narrow which employees will be fetched. Leave all filters blank to pull all active employees in the company.
+  </Step>
+  <Step title="Click Get Employees">
+    Click the **Get Employees** button. Frappe HR queries all active employees matching your filters and populates the **Appraisees** table. Each row shows the employee's `employee_name`, `department`, `designation`, `branch`, and the `appraisal_template` fetched from their Designation record.
+  </Step>
+  <Step title="Review the Appraisees table">
+    Check the `Appraisal Template` column. If a row is blank, the employee's designation has no template assigned. Either set a template on the Designation, or manually select one in the row before proceeding.
+  </Step>
+  <Step title="Remove or add rows manually">
+    Delete rows for employees who should be excluded. Add rows manually for employees not returned by the filter.
+  </Step>
+  <Step title="Save the cycle">
+    Save the Appraisal Cycle. The status remains **Not Started** until you create appraisals.
+  </Step>
+</Steps>
+
+<Warning>
+  All rows in the Appraisees table must have an Appraisal Template set before you can create appraisals. Frappe HR will block the operation and show a warning if any row is missing a template.
+</Warning>
+
+---
+
+## Full appraisal cycle workflow
+
+<Steps>
+  <Step title="Create appraisals">
+    With the cycle saved and the Appraisees table populated, click **Create Appraisals**. Frappe HR creates one Appraisal document per appraisee (skipping any that already exist). For cycles with more than 30 appraisees, creation is queued as a background job. Each Appraisal is pre-filled with the KRAs and rating criteria from the assigned template.
+  </Step>
+  <Step title="Goal setting">
+    Employees open their Appraisal and navigate to the **KRAs** tab. Each KRA row shows the linked key result area and its weightage. Employees then create Goal documents (go to **HR > Performance > Goal > New**), link them to the appraisal cycle, tag them to a KRA, and set a start and end date. Goals support a tree structure — you can nest sub-goals under a parent goal using the `parent_goal` field.
+  </Step>
+  <Step title="Goal progress tracking">
+    As work progresses, employees update the `progress` percentage on each Goal (0–100%). The system automatically rolls up child goal progress to the parent and updates the **Goal Completion (%)** and **Goal Score (weighted)** columns in the Appraisal's KRA table in real time.
+  </Step>
+  <Step title="Self appraisal">
+    Employees open their Appraisal and switch to the **Self Appraisal** tab. They rate themselves on each criterion in the **Ratings** table (using a 1–5 star rating) and write a reflection in the **Reflections** text field. Saving recalculates `self_score`.
+  </Step>
+  <Step title="Feedback collection">
+    Managers and peers open an Employee Performance Feedback document for the employee (or add one via the **Feedback** tab on the Appraisal). They rate each feedback criterion and submit a written comment. On submission, the Appraisal's `avg_feedback_score` updates automatically.
+  </Step>
+  <Step title="Manager review and submission">
+    The manager or HR User reviews the complete Appraisal — goal scores, self-appraisal score, feedback scores — and submits the document. Submission locks the appraisal and records the `final_score`.
+  </Step>
+  <Step title="Close the cycle">
+    Once all appraisals in the cycle are submitted, click **Complete Cycle** on the Appraisal Cycle record. If any appraisals are still in Draft status, the system blocks completion and provides a link to the outstanding documents. On success, the cycle status changes to **Completed**.
+  </Step>
+</Steps>
+
+<Note>
+  Once a cycle is marked **Completed**, no new appraisals or transactions can be created against it. Revert the status to **In Progress** if you need to make changes.
+</Note>
+
+---
+
+## Cycle summary dashboard
+
+The Appraisal Cycle record includes a live summary that shows:
+
+- **Total appraisees** — count of non-cancelled Appraisal documents in the cycle.
+- **Self appraisal pending** — appraisals where `self_score` is still 0.
+- **Goals missing** — employees with an Appraisal but no Goals linked to the cycle.
+- **Feedback missing** — employees with an Appraisal but no submitted Employee Performance Feedback.
+
+Use these counts to track completion before closing the cycle.

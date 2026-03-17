@@ -1,0 +1,138 @@
+---
+title: "Job offers"
+description: "Create and send job offers with structured offer terms, capture candidate acceptance or rejection, and convert an accepted offer into an Employee record."
+keywords: ["job offer", "offer terms", "job offer term template", "employee onboarding", "candidate acceptance"]
+---
+
+## Creating a Job Offer
+
+A Job Offer is a submittable document that formalises the compensation and terms you are extending to a candidate. It is linked to a Job Applicant and a Designation.
+
+<Steps>
+  <Step title="Create a new Job Offer">
+    Go to **HR > Recruitment > Job Offer** and create a new record. The document name is auto-generated as `HR-OFF-YYYY-#####`.
+  </Step>
+  <Step title="Link the Job Applicant">
+    Set `job_applicant` to the candidate you are offering the role to. The `applicant_name` and `applicant_email` are fetched automatically. The filter excludes applicants with status **Rejected** — you can only make offers to viable candidates.
+
+    <Note>
+      Each Job Applicant can have at most one active Job Offer. Attempting to create a second offer for the same applicant raises a validation error.
+    </Note>
+  </Step>
+  <Step title="Set the offer date and designation">
+    - `offer_date` — the date the offer is being made (required)
+    - `designation` — defaults from the Job Applicant's designation; can be overridden
+    - `company` — the hiring company
+  </Step>
+  <Step title="Apply a Job Offer Term Template (optional)">
+    Select a `job_offer_term_template` to pre-fill the `offer_terms` table with a standard set of terms. You can edit individual rows after applying the template.
+  </Step>
+  <Step title="Add or edit offer terms">
+    Each row in the `offer_terms` (Job Offer Terms) table has:
+    - `offer_term` — linked to the **Offer Term** master (e.g. *Base Salary*, *Annual Bonus*, *Health Insurance*)
+    - `value` — the specific value or description for this candidate (e.g. `85,000 per year`)
+
+    Add as many rows as needed to fully describe the compensation package.
+  </Step>
+  <Step title="Add terms and conditions">
+    Optionally link a `select_terms` (Terms and Conditions document) and the rendered text appears in the `terms` field. This text is included in printed offers.
+  </Step>
+  <Step title="Configure printing details">
+    Expand **Printing Details** to set a `letter_head` (auto-filled from the company's default letter head) and a `select_print_heading` for the printed offer document.
+  </Step>
+  <Step title="Submit the Job Offer">
+    Submit the document to lock the terms and send the offer to the candidate. On submission, the `status` is set to **Awaiting Response** and the linked Job Applicant status is not changed yet.
+  </Step>
+</Steps>
+
+---
+
+## Job Offer Term Templates
+
+Job Offer Term Templates let you define standard packages once and reuse them across multiple offers.
+
+### Creating a template
+
+Go to **HR > Recruitment > Job Offer Term Template** and create a new record.
+
+| Field | Description |
+|---|---|
+| `title` | Unique name for the template (used as the document name) |
+| `offer_terms` | Table of Job Offer Term rows (each with `offer_term` and `value`) |
+
+Populate the `offer_terms` table with the standard terms for this package tier, then save.
+
+### Applying a template
+
+On a Job Offer, select the template in `job_offer_term_template`. The rows from the template's `offer_terms` table are copied into the offer's `offer_terms` table. Values are editable — adjusting a value on an individual offer does not affect the template.
+
+<Tip>
+  Create separate templates for different compensation tiers or employee types, for example *Full-time Engineer L3*, *Contract Consultant*, or *Intern Package*.
+</Tip>
+
+---
+
+## Capturing acceptance or rejection
+
+After submitting the Job Offer, update the `status` field as the candidate responds.
+
+| Status | Meaning |
+|---|---|
+| **Awaiting Response** | Offer sent; waiting for the candidate's decision |
+| **Accepted** | Candidate has accepted the offer |
+| **Rejected** | Candidate has declined the offer |
+| **Cancelled** | Offer was withdrawn (set when the document is discarded) |
+
+Changing `status` to **Accepted** or **Rejected** automatically updates the linked Job Applicant's `status` to the same value via the `on_change` hook.
+
+<Note>
+  The `status` field is set as `allow_on_submit`, meaning you can change it after submission without cancelling and amending the document.
+</Note>
+
+---
+
+## Vacancy validation
+
+When you save a Job Offer, Frappe HR checks the active Staffing Plan (if **Check Vacancies** is enabled in HR Settings). If there are no remaining vacancies for the designation within the plan's date range, the save is blocked with an error. This prevents over-hiring against the approved headcount.
+
+To disable this check, go to **HR Settings** and turn off **Check Vacancies**.
+
+---
+
+## Converting an accepted offer to an Employee
+
+Once the candidate accepts and is ready to join, convert the Job Offer to an Employee record.
+
+<Steps>
+  <Step title="Open the accepted Job Offer">
+    Open the Job Offer with `status` set to **Accepted**.
+  </Step>
+  <Step title="Click Create Employee">
+    Click the **Create Employee** button in the document toolbar. Frappe HR opens a new Employee form pre-filled with values from the offer:
+    - `employee_name` ← `applicant_name`
+    - `scheduled_confirmation_date` ← `offer_date`
+    - `personal_email` and `first_name` ← from the linked Job Applicant's `email_id` and `applicant_name`
+    - `company` ← from the Job Offer
+    - `designation` ← from the Job Offer
+  </Step>
+  <Step title="Complete the Employee record">
+    Fill in any remaining required fields on the Employee form (date of joining, department, reporting manager, etc.) and save.
+  </Step>
+  <Step title="Proceed to Employee Onboarding">
+    Once the Employee is created, you can create an **Employee Onboarding** record from the Employee form to manage the onboarding checklist and activities.
+  </Step>
+</Steps>
+
+<Tip>
+  After creating the Employee, the Job Offer form shows a link to the Employee record in its onload data, so you can navigate directly from the offer to the employee profile.
+</Tip>
+
+<Warning>
+  Frappe HR does not automatically create the Employee on offer acceptance — you must explicitly click **Create Employee**. This gives HR time to verify joining details before creating the record.
+</Warning>
+
+---
+
+## Offer acceptance rate
+
+Frappe HR exposes a `get_offer_acceptance_rate` API endpoint that returns the percentage of submitted Job Offers that were accepted, optionally filtered by `company` or `department`. This metric is surfaced in HR dashboards and reports.

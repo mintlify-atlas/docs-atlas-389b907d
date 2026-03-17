@@ -1,0 +1,129 @@
+---
+title: "Attendance and check-in on mobile"
+description: "Mark check-in and check-out from your phone, capture your GPS location, view your attendance calendar, and manage shift assignments through the Frappe HR mobile app."
+keywords: ["mobile check-in", "check-out", "geolocation", "attendance", "shift", "mobile app"]
+---
+
+The **Attendance** section of the mobile app lets you mark check-in and check-out directly from your phone, with optional GPS capture, and gives you a calendar view of your attendance history. Managers can also handle attendance requests and shift changes.
+
+## Enabling mobile check-in
+
+Mobile check-in is controlled by two settings in **HR Settings** on the Frappe HR backend. Your HR administrator must enable them before the check-in panel appears in the app.
+
+| Setting | Effect |
+|---|---|
+| **Allow employee check-in from mobile app** | Shows the check-in / check-out button on the home screen |
+| **Allow geolocation tracking** | Captures and stores GPS coordinates with each check-in log; requires coordinates on every check-in |
+
+<Note>
+  If the check-in panel does not appear on your home screen, ask your HR administrator to enable **Allow employee check-in from mobile app** in HR Settings.
+</Note>
+
+## Checking in and out
+
+<Steps>
+  <Step title="Open the home screen">
+    After logging in, the home screen displays the check-in panel with your last log time and a **Check In** or **Check Out** button, depending on your most recent log.
+  </Step>
+  <Step title="Tap Check In or Check Out">
+    Tap the button. A confirmation modal opens showing the current timestamp.
+  </Step>
+  <Step title="Review your location (if geolocation is enabled)">
+    If geolocation tracking is enabled on your site, the modal fetches your current GPS coordinates using the browser Geolocation API and displays:
+    - Your latitude and longitude (rounded to 5 decimal places)
+    - An embedded Google Maps preview centred on your location
+
+    Wait for the **Locating...** indicator to resolve before confirming. If the browser cannot determine your location, an error message appears.
+  </Step>
+  <Step title="Confirm the log">
+    Tap **Confirm Check In** (or **Confirm Check Out**). The log is saved as an Employee Checkin record with the timestamp and, if applicable, your GPS coordinates.
+  </Step>
+</Steps>
+
+A success toast appears at the bottom of the screen after a successful log. If the submission fails (for example, you are outside the allowed check-in radius), an error toast shows the reason.
+
+<Warning>
+  When geolocation tracking is enabled and a shift location with a check-in radius is configured, you must be within that radius to check in. The server rejects logs that exceed the configured distance.
+</Warning>
+
+## Geolocation and coordinates
+
+When `allow_geolocation_tracking` is enabled, each Employee Checkin record stores:
+
+- `latitude` — GPS latitude at the time of the log
+- `longitude` — GPS longitude at the time of the log
+- `geolocation` — GeoJSON representation derived from the coordinates (set server-side)
+
+The server also validates the distance between your coordinates and any Shift Location linked to your active shift assignment. If you exceed the configured `checkin_radius` (in metres), the check-in is rejected with a clear error message.
+
+You can view your check-in history, including stored coordinates, from **Attendance → Employee Checkin History** in the app.
+
+## How check-ins feed into attendance auto-marking
+
+Frappe HR's auto-attendance engine processes Employee Checkin records and creates Attendance documents automatically. The behaviour depends on the shift configuration:
+
+- Each check-in is matched to a shift based on the shift's actual start and end times around the log timestamp.
+- If a matching shift is found, the check-in is linked to it (`shift`, `shift_start`, `shift_end`, `shift_actual_start`, `shift_actual_end` are populated).
+- If no matching shift exists, the log is marked as `offshift = 1`.
+- Working hours are calculated from the first check-in and last check-out (or every valid in/out pair, depending on the shift's working hours calculation setting).
+- The resulting attendance status — **Present**, **Absent**, or **Half Day** — is determined by comparing working hours against the shift's threshold.
+- Late entry and early exit flags are set based on the shift's grace period configuration.
+
+<Note>
+  Attendance records linked to a check-in lock the log's timestamp. To correct a check-in time, cancel the attendance record first.
+</Note>
+
+## Viewing attendance history
+
+### Attendance calendar
+
+The **Attendance** tab shows a calendar view of your attendance for the current month. Each day is colour-coded to indicate present, absent, half-day, on-leave, or holiday status.
+
+### Employee checkin history
+
+Tap **Employee Checkin History** (or navigate to `/hrms/employee-checkins`) to see a list of all your check-in logs. Each row shows:
+
+| Field | Description |
+|---|---|
+| Log type | **IN** or **OUT** |
+| Time | Timestamp of the check-in |
+| Latitude / Longitude | GPS coordinates captured at check-in time (if geolocation is enabled) |
+
+You can filter the list by **Log Type** and **Shift**.
+
+### Attendance requests
+
+If you were unable to check in or out and need to regularise your attendance, tap **Request Attendance** on the Attendance dashboard or the quick link on the home screen. Fill in the date range, reason, and whether it was a half-day, then submit for approval.
+
+Recent attendance requests are listed on the Attendance dashboard. Tap **View all** to see the full list, which you can filter by date and status.
+
+## Shift management on mobile
+
+### Viewing upcoming shifts
+
+The **Attendance** dashboard shows your **Upcoming Shifts** — shift assignments with no end date or with an end date in the future. Each item displays the shift type, date range, and shift timing. Tap **View all** to open the full shift assignment list.
+
+### Requesting a shift
+
+<Steps>
+  <Step title="Tap Request a Shift">
+    From the Attendance dashboard or the Quick Links on the home screen, tap **Request a Shift**.
+  </Step>
+  <Step title="Select the shift type and dates">
+    Choose the **Shift Type** you want and set the **From Date** and **To Date**. The To Date cannot be before the From Date.
+  </Step>
+  <Step title="Select an approver">
+    The app pre-fills the first available shift request approver configured for your employee. You can change this if needed.
+  </Step>
+  <Step title="Submit">
+    Tap **Submit** to send the shift request for approval. The approver receives a notification.
+  </Step>
+</Steps>
+
+### Viewing shift assignment history
+
+Navigate to **Attendance → Shift Assignment History** to see all your shift assignments. You can filter by **Shift Type**, **Start Date**, and **End Date**.
+
+<Tip>
+  Shift assignments are managed by HR administrators. If you need to change your assigned shift, use a shift request rather than editing the assignment directly.
+</Tip>

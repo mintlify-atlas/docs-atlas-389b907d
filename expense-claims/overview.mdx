@@ -1,0 +1,110 @@
+---
+title: "Expense claims"
+description: "Manage employee expense reimbursements, advances, and travel requests with full ERPNext accounting integration."
+keywords: ["expense claim", "employee advance", "reimbursement", "travel request", "expense approver"]
+---
+
+Frappe HR's expense management module lets employees submit expense claims for reimbursement, request advances before incurring costs, and raise travel requests for pre-approval. Every approved claim posts directly to the ERPNext General Ledger — no manual journal entries required.
+
+<CardGroup cols={3}>
+  <Card title="Employee advances" icon="money-bill-transfer" href="/expense-claims/employee-advances">
+    Request cash advances before travel, then reconcile against submitted expense claims
+  </Card>
+  <Card title="Approval workflow" icon="circle-check" href="/expense-claims/approval-workflow">
+    Configure approvers, set up multi-level approval, and pay approved claims via Payment Entry or Journal Entry
+  </Card>
+  <Card title="ERPNext accounting" icon="book" href="/expense-claims/overview#accounting-integration">
+    Approved claims create GL entries automatically against the payable and expense accounts
+  </Card>
+</CardGroup>
+
+## Key concepts
+
+<AccordionGroup>
+  <Accordion title="Expense Claim Type">
+    An Expense Claim Type (for example, "Travel", "Meals", or "Office Supplies") defines which GL account the expense is posted to. Each type maps to a company-specific default account via the **Accounts** child table, so the same type can book to different accounts across companies.
+
+    You can also mark a type as a **Deferred Expense Account** when the cost needs to be amortised over time rather than expensed immediately.
+
+    HR Managers create and manage Expense Claim Types. Employees can read them to select the correct type when filling out a claim.
+  </Accordion>
+
+  <Accordion title="Expense Claim">
+    An Expense Claim is the document an employee submits to request reimbursement. It contains:
+
+    - One or more expense line items (**Expenses** table), each with an `expense_date`, `expense_type`, claimed `amount`, and optionally a `sanctioned_amount` set by the approver
+    - Optional **Advances** rows linking to outstanding Employee Advances that reduce the net payable amount
+    - Optional **Taxes & Charges** rows if the organisation applies taxes to sanctioned expenses
+    - An `expense_approver` and `approval_status` (Draft / Approved / Rejected) field that controls submission
+
+    The document status tracks as **Draft → Submitted → Paid / Unpaid / Rejected**. The `status` field is read-only and is computed automatically based on `approval_status`, `total_sanctioned_amount`, and `total_amount_reimbursed`.
+  </Accordion>
+
+  <Accordion title="Employee Advance">
+    An Employee Advance lets an employee request funds before they travel or incur costs. Once the advance is disbursed (via Journal Entry or Payment Entry), the employee links it to an Expense Claim's **Advance Payments** table to offset the amount owed.
+
+    The advance moves through statuses: **Draft → Unpaid → Paid → Claimed / Returned / Partly Claimed and Returned**.
+  </Accordion>
+
+  <Accordion title="Travel Request">
+    A Travel Request is raised before a trip for pre-approval. It captures the itinerary (origin, destination, mode of travel, lodging), estimated costing broken down by Expense Claim Type, and employee identity details.
+
+    After the trip, the employee raises an Expense Claim referencing the actual costs.
+  </Accordion>
+</AccordionGroup>
+
+## Accounting integration
+
+When an approved Expense Claim is submitted, Frappe HR calls ERPNext's `make_gl_entries` function to post the following entries automatically:
+
+| Entry | Debit | Credit |
+|---|---|---|
+| Expense | Expense account per claim line | — |
+| Payable | — | `payable_account` (Employee as party) |
+| Advance offset | — | Advance account (reduces payable) |
+| Tax charges | Tax account head | — |
+| Payment (if marked **Is Paid**) | `payable_account` | Bank / Cash account |
+
+The `payable_account` defaults from **Company → Default Expense Claim Payable Account**. The expense account for each line comes from the **Expense Claim Type → Accounts** table for the company. Both must be configured before you can submit a claim.
+
+<Note>
+  A Cost Center is mandatory on every expense line item before submission. If the Cost Center is missing on any row, submission will be blocked with a validation error.
+</Note>
+
+When advance currencies differ from the claim currency, Frappe HR automatically creates an exchange gain/loss Journal Entry on submission and links it to the claim via `gain_loss_account`.
+
+## Travel Request workflow
+
+A Travel Request captures pre-trip details and cost estimates for approval before any money is spent.
+
+**Fields in a Travel Request:**
+
+| Field | Description |
+|---|---|
+| `travel_type` | Domestic or International |
+| `purpose_of_travel` | Link to a Purpose of Travel master |
+| `travel_funding` | Require Full Funding / Fully Sponsored / Partially Sponsored |
+| `itinerary` | Child table: origin, destination, mode of travel (Flight / Train / Taxi / Rented Car), departure/arrival datetimes, lodging preference |
+| `costings` | Child table: Expense Claim Type, sponsored amount, funded amount, total |
+| `travel_proof` | Attach an invitation or announcement document |
+
+After the trip is completed, the employee raises an Expense Claim with the actual receipts. There is no automatic link between a Travel Request and an Expense Claim — the Travel Request serves as a pre-approval record.
+
+<Tip>
+  Use the **costings** table on the Travel Request to document the estimated budget by expense category. This gives approvers a clear picture of expected spend before authorising travel.
+</Tip>
+
+## Roles and permissions
+
+| Role | Can do |
+|---|---|
+| Employee | Create and submit own expense claims and advances |
+| Expense Approver | Approve or reject claims; amend and cancel |
+| HR User | Full access including submission and cancellation |
+| HR Manager | Full access including perm-level 1 fields (Approval Status) |
+
+The `approval_status` field is at permission level 1, so only HR Manager, HR User, and Expense Approver roles can set it. Employees can read it but cannot change it.
+
+<Warning>
+  If **Prevent Self Expense Approval** is enabled in HR Settings, an employee who is also the designated approver of their own claim cannot approve it themselves (unless a custom workflow is configured on the Expense Claim doctype).
+</Warning>

@@ -1,0 +1,186 @@
+---
+title: "Salary slip"
+description: "Understand the structure of a Frappe HR salary slip, view and print pay slips, email them to employees, and allow employees to access their own slips."
+keywords: ["salary slip", "pay slip", "earnings", "deductions", "net pay", "email salary slip"]
+---
+
+A Salary Slip (`salary_slip`) is the per-employee pay document for a given period. It records every earning and deduction, computes gross and net pay, tracks year-to-date figures, and stores a reference to the accrual journal entry once submitted.
+
+## Anatomy of a salary slip
+
+### Header fields
+
+| Field | Description |
+|-------|-------------|
+| `employee` | Link to the Employee record |
+| `salary_structure` | The structure used to compute this slip |
+| `payroll_entry` | The Payroll Entry that created this slip (if batch-created) |
+| `start_date` / `end_date` | Pay period dates |
+| `posting_date` | Date for accounting entries |
+| `payroll_frequency` | Frequency of this slip |
+| `status` | `Draft`, `Submitted`, `Cancelled`, or `Withheld` |
+| `currency` / `exchange_rate` | Slip currency and conversion rate to company currency |
+
+### Earnings table
+
+Each row in `earnings` represents one earning component:
+
+| Column | Description |
+|--------|-------------|
+| `salary_component` | Component name |
+| `abbr` | Component abbreviation |
+| `amount` | Computed or fixed amount for actual payment days |
+| `default_amount` | Amount for full working days (used in tax projection) |
+| `additional_salary` | Reference to Additional Salary if this row comes from one |
+| `is_recurring_additional_salary` | Whether the additional salary recurs |
+| `additional_amount` | The additional salary amount added to the component |
+| `is_tax_applicable` | Whether this earning is taxable |
+| `depends_on_payment_days` | Whether the amount is pro-rated |
+
+### Deductions table
+
+Each row in `deductions` mirrors the earnings table structure. Tax components with `variable_based_on_taxable_salary = 1` are auto-computed by the tax engine and inserted here.
+
+### Leave details
+
+The `leave_details` table lists each leave type taken during the period, including partial-pay leaves. It is populated from attendance records or approved leave applications depending on the **Payroll Based On** setting (Attendance or Leave Application).
+
+| Column | Description |
+|--------|-------------|
+| `leave_type` | Leave type name |
+| `total_leaves_taken` | Days taken |
+| `leave_without_pay` | LWP equivalent for this leave type |
+| `payment_days` | Contribution to payment days |
+
+### Loan details
+
+If the Lending app is installed, `salary_slip_loan` rows appear for each active loan. The repayment installment is deducted from net pay and a Loan Repayment entry is created on submission.
+
+### Summary fields
+
+| Field | Description |
+|-------|-------------|
+| `total_working_days` | Calendar or attendance-based working days in the period |
+| `payment_days` | Days for which payment is due (after LWP and absences) |
+| `absent_days` | Days marked Absent in attendance |
+| `leave_without_pay` | LWP days computed from leaves or attendance |
+| `gross_pay` | Sum of all payment-day earnings |
+| `total_deduction` | Sum of all deductions |
+| `net_pay` | `gross_pay - total_deduction - total_loan_repayment` |
+| `rounded_total` | `net_pay` rounded to the nearest integer |
+| `total_in_words` | Net pay in words (slip currency) |
+| `base_net_pay` | Net pay converted to company base currency |
+| `year_to_date` | Cumulative net pay since payroll period start |
+| `gross_year_to_date` | Cumulative gross pay since payroll period start |
+| `month_to_date` | Net pay for the current calendar month |
+| `journal_entry` | Accrual JV created on submission |
+
+### Tax breakup fields
+
+When an Income Tax Slab is linked, the slip also computes and displays:
+
+| Field | Description |
+|-------|-------------|
+| `ctc` | Projected annual cost to company |
+| `annual_taxable_amount` | Annual income subject to tax after all exemptions |
+| `non_taxable_earnings` | Annual non-taxable component total |
+| `standard_tax_exemption_amount` | Standard deduction from the tax slab |
+| `tax_exemption_declaration` | Declared exemptions beyond the standard deduction |
+| `deductions_before_tax_calculation` | Annual deductions exempted from taxable income |
+| `income_from_other_sources` | Declared other income (Employee Other Income) |
+| `income_tax_deducted_till_date` | Tax collected in prior cycles of the current period |
+| `current_month_income_tax` | Tax component amount in this slip |
+| `future_income_tax_deductions` | Projected tax for remaining cycles |
+| `total_income_tax` | Total tax for the full payroll period |
+
+## How payment days are calculated
+
+The `get_working_days_details()` method computes `payment_days` based on the **Payroll Based On** setting in Payroll Settings:
+
+<Tabs>
+  <Tab title="Based on attendance">
+    The system reads submitted Attendance records. Absent days are counted and subtracted. For Half Day with absent half-day status, a fraction (`daily_wages_fraction_for_half_day`, default `0.5`) is deducted. If **Consider Unmarked Attendance As** is set to `Absent`, unmarked days are also deducted.
+  </Tab>
+  <Tab title="Based on leave application">
+    The system reads approved Leave Without Pay and Partially Paid Leave applications. Each LWP day reduces `payment_days` by 1. Each half-day LWP reduces it by `1 - daily_wages_fraction_for_half_day`.
+  </Tab>
+</Tabs>
+
+Holidays are excluded from `total_working_days` unless **Include Holidays in Total Working Days** is enabled in Payroll Settings.
+
+For employees who joined or were relieved during the period, `actual_start_date` and `actual_end_date` are clipped to `date_of_joining` and `relieving_date` respectively so they are paid only for the days they were active.
+
+## Creating a salary slip manually
+
+You can create a salary slip for a single employee without a Payroll Entry:
+
+<Steps>
+  <Step title="Open Salary Slip">
+    Go to **Payroll > Salary Slip > New**.
+  </Step>
+  <Step title="Select employee and frequency">
+    Choose the **Employee** and **Payroll Frequency**. Setting the frequency auto-fills the start and end dates for the current period.
+  </Step>
+  <Step title="Load components">
+    Click **Get Salary Slip Details** (or save the document). The system calls `get_emp_and_working_day_details()`, which finds the applicable salary structure via `check_sal_struct()` and loads all earnings and deductions.
+  </Step>
+  <Step title="Review and submit">
+    Review the computed amounts. Submit when correct. Submission creates a Loan Repayment Entry if applicable, emails the slip to the employee if **Email Salary Slip to Employee** is enabled, and updates the accrual benefit ledger.
+  </Step>
+</Steps>
+
+<Warning>
+  Submitting a salary slip with `net_pay < 0` raises a validation error. Resolve negative pay by reviewing leave without pay or deduction amounts before submitting.
+</Warning>
+
+## Printing salary slips
+
+Salary slips use the Letter Head configured on the salary structure (fetched from the company's default letter head). To print:
+
+1. Open the salary slip.
+2. Click the **Print** icon in the toolbar.
+3. Select a Print Format (the default format renders all earnings, deductions, leave details, and summary figures).
+
+For bulk printing, filter salary slips by Payroll Entry or date range in the list view, select the rows, and use **Print**.
+
+## Emailing salary slips
+
+Frappe HR can automatically email each employee their salary slip when it is submitted.
+
+<Steps>
+  <Step title="Enable the setting">
+    Go to **Payroll > Payroll Settings** and enable **Email Salary Slip to Employee**.
+  </Step>
+  <Step title="Ensure employees have a user account">
+    The email is sent to the user linked to the employee record (`employee.user_id`). The employee must have an email address on their User record.
+  </Step>
+  <Step title="Submit the payroll entry">
+    When you submit salary slips via the Payroll Entry, `email_salary_slip()` is called automatically for each submitted slip. Emails are also sent when you submit individual salary slips directly, as long as `frappe.flags.via_payroll_entry` is not set.
+  </Step>
+</Steps>
+
+<Note>
+  Email sending happens after salary slip submission. If the email fails, the slip remains submitted — check the Error Log for delivery issues.
+</Note>
+
+## Employee access to salary slips
+
+Employees with the **Employee** role can view and print their own salary slips from:
+
+- **HRMS Portal** — the salary slip list filtered to the logged-in employee
+- **Mobile App** — the salary slip section under the employee's profile
+
+Frappe HR publishes a real-time event (`hrms:update_salary_slips`) to the employee's user session whenever their slips are created, updated, or cancelled, so the portal updates without a manual refresh.
+
+Employees cannot edit salary slips; they have read-only access via role permissions on the Salary Slip DocType.
+
+## Salary slip statuses
+
+| Status | `docstatus` | Condition |
+|--------|-------------|----------|
+| Draft | 0 | Saved but not submitted |
+| Submitted | 1 | Submitted; journal entry posted |
+| Withheld | 1 | Submitted but linked to an active Salary Withholding |
+| Cancelled | 2 | Cancelled; journal entry reversed |
+
+A Withheld slip has `docstatus = 1` (it is submitted) but is excluded from the regular bank payment entry. Use **Make Bank Entry > For Withheld Salaries** to pay withheld slips separately.

@@ -1,0 +1,186 @@
+---
+title: "Approval workflow"
+description: "Configure expense claim approvers, manage the approval lifecycle, and pay approved claims via Payment Entry or Journal Entry."
+keywords: ["expense approver", "approval status", "expense claim approval", "reimbursement payment", "multi-level approval"]
+---
+
+Every Expense Claim in Frappe HR goes through a defined approval lifecycle before it can be submitted to the accounting ledger. This page explains how to set up approvers, move a claim through the workflow, and make payment once it is approved.
+
+## Setting up approvers
+
+### Per-employee approver
+
+You can assign a default expense approver directly on the Employee master.
+
+<Steps>
+  <Step title="Open the Employee record">
+    Go to **HR → Employees → Employee** and open the employee's profile.
+  </Step>
+  <Step title="Set the Expense Approver">
+    In the **HR Settings** section (or **Attendance and Leave Details** tab), set the **Expense Approver** field to the user who will approve claims for this employee.
+  </Step>
+  <Step title="Save">
+    Save the Employee. When the employee creates a new Expense Claim, the `expense_approver` field will be pre-populated with this user.
+  </Step>
+</Steps>
+
+### Department-level approver
+
+If you want all employees in a department to share an approver, assign the approver in the department's Employee record rather than on each individual employee. The `department` field on the Expense Claim is fetched from the employee and is used to share the document with the relevant approver.
+
+### Overriding the approver on a claim
+
+The `expense_approver` field on the Expense Claim is editable. The employee can change it before submission if a specific trip or expense requires a different approver. After the claim is saved, the document is automatically shared with the selected approver via Frappe's document sharing mechanism.
+
+<Note>
+  The approver must have the **Expense Approver** role assigned to their user account. Only users with this role (or HR User / HR Manager) can set `approval_status` to Approved or Rejected, because that field is at permission level 1.
+</Note>
+
+## The approval lifecycle
+
+<Steps>
+  <Step title="Draft">
+    The employee creates an Expense Claim, fills in the expense lines, attaches receipts, and selects an approver. `approval_status` is **Draft** and `status` is **Draft**.
+  </Step>
+
+  <Step title="Pending approval">
+    The employee saves the claim. The system automatically notifies the assigned `expense_approver` via email (using Frappe's notification framework). The document is shared with the approver so they can view and edit it.
+  </Step>
+
+  <Step title="Approved or Rejected">
+    The approver opens the claim and sets `approval_status` to **Approved** or **Rejected**.
+
+    - When **Approved**, the approver may also adjust the `sanctioned_amount` on individual expense rows to a value less than the claimed `amount`. The `total_sanctioned_amount` is the sum of all sanctioned amounts and is what gets posted to accounting.
+    - When **Rejected**, all `sanctioned_amount` values are automatically set to zero.
+  </Step>
+
+  <Step title="Submitted">
+    After `approval_status` is set to **Approved** or **Rejected**, the employee (or HR) submits the document. The system validates:
+
+    - `payable_account` is set (required for non-paid claims)
+    - `approval_status` is not still **Draft** (submission is blocked if it is)
+    - Self-approval is not used if **Prevent Self Expense Approval** is enabled in HR Settings
+
+    On successful submission, GL entries are created and the `claimed_amount` on any linked Employee Advances is updated.
+  </Step>
+
+  <Step title="Paid">
+    The `status` is automatically set to **Paid** when:
+
+    - `is_paid` is checked on the claim (inline payment), or
+    - `total_amount_reimbursed` equals `grand_total` (payment made via Payment Entry or Journal Entry), or
+    - `grand_total` is zero because linked advances cover the full claim
+  </Step>
+</Steps>
+
+## Status reference
+
+| `approval_status` | `status` | Meaning |
+|---|---|---|
+| Draft | Draft | Claim not yet reviewed |
+| Approved | Unpaid | Approved but payment not yet made |
+| Approved | Paid | Fully reimbursed |
+| Rejected | Rejected | Claim denied; sanctioned amounts zeroed |
+| — | Cancelled | Document cancelled |
+
+## Multi-level approval
+
+Frappe HR supports multi-level approval through the Frappe **Workflow** engine. To configure a custom workflow:
+
+<Steps>
+  <Step title="Create a Workflow">
+    Go to **Settings → Workflow** and create a new Workflow for the **Expense Claim** doctype. Define your states (for example, Draft → Pending Manager Approval → Pending Finance Approval → Approved) and the transitions between them.
+  </Step>
+
+  <Step title="Assign roles to transitions">
+    For each transition, set the **Allowed Role** (for example, "Line Manager" for the first approval and "Finance Manager" for the second). Users with these roles will see the action buttons on the claim.
+  </Step>
+
+  <Step title="Set the final approval state">
+    Ensure the final approved state sets `approval_status` to **Approved** so that the standard submission and GL entry logic is triggered correctly.
+  </Step>
+
+  <Step title="Disable self-approval (optional)">
+    In **HR Settings**, enable **Prevent Self Expense Approval**. When a custom Workflow is active on the Expense Claim doctype, this setting is automatically bypassed — the workflow's own role restrictions govern who can approve.
+  </Step>
+</Steps>
+
+<Tip>
+  When a Workflow is active on the Expense Claim doctype, Frappe HR detects it via `get_workflow_name("Expense Claim")` and the built-in self-approval check is skipped. Your workflow transitions become the sole gate for approval.
+</Tip>
+
+## Making payment
+
+Once a claim is approved and submitted, the `status` is **Unpaid**. You pay it through one of three methods:
+
+<Tabs>
+  <Tab title="Payment Entry">
+    <Steps>
+      <Step title="Open the submitted Expense Claim">
+        Navigate to the approved and submitted Expense Claim.
+      </Step>
+      <Step title="Create Payment Entry">
+        Click **Create → Payment Entry**. Set the **Payment Type** to **Pay**, select the employee as the party, and reference the Expense Claim in the **References** table.
+      </Step>
+      <Step title="Submit the Payment Entry">
+        Submit the Payment Entry. The `total_amount_reimbursed` on the Expense Claim is updated automatically via the `update_payment_for_expense_claim` hook, and the status changes to **Paid** once the full amount is covered.
+      </Step>
+    </Steps>
+
+    <Note>
+      Payment Entry is the default method when **Accounts Settings → Make Payment via Journal Entry** is disabled (the recommended setting for most setups).
+    </Note>
+  </Tab>
+
+  <Tab title="Journal Entry">
+    <Steps>
+      <Step title="Create a Journal Entry from the claim">
+        On the submitted Expense Claim, click **Create → Journal Entry**. Frappe HR pre-fills a Bank Entry with:
+
+        - **Debit**: `payable_account` (party: Employee) for the outstanding amount
+        - **Credit**: the default bank account for the company
+      </Step>
+      <Step title="Submit the Journal Entry">
+        Review and submit. The `total_amount_reimbursed` is updated and the claim status changes to **Paid**.
+      </Step>
+    </Steps>
+
+    <Note>
+      Journal Entry payment is used when **Accounts Settings → Make Payment via Journal Entry** is enabled. The `make_payment_via_journal_entry` flag is checked on form load and determines which button variant is shown.
+    </Note>
+  </Tab>
+
+  <Tab title="Inline payment (Is Paid)">
+    For immediate cash reimbursements where no separate payment document is needed:
+
+    <Steps>
+      <Step title="Check Is Paid before submission">
+        On the Expense Claim (before or at the time the approver sets it to Approved), check the **Is Paid** field.
+      </Step>
+      <Step title="Set Mode of Payment">
+        The **Mode of Payment** field becomes mandatory. Select the appropriate cash or bank mode.
+      </Step>
+      <Step title="Submit the claim">
+        On submission, Frappe HR creates the GL entries including the payment entry inline — debiting `payable_account` and crediting the bank/cash account from the mode of payment. The status is set to **Paid** immediately.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Rejection and resubmission
+
+If an approver rejects a claim:
+
+1. The `approval_status` is set to **Rejected** and all `sanctioned_amount` values are zeroed.
+2. The `status` changes to **Rejected** after submission.
+3. The employee can **Amend** the submitted and rejected claim to create a new draft, update the expense lines or supporting information, and resubmit for approval.
+
+<Warning>
+  You cannot resubmit a rejected Expense Claim directly. You must amend it first. Amending creates a new document linked via `amended_from` to the original.
+</Warning>
+
+## Cancellation
+
+Cancelling a submitted Expense Claim reverses all associated GL entries, unlinks it from any Payment Entries, and resets the `claimed_amount` on linked Employee Advances. The `status` and `approval_status` are both set to **Cancelled**.
+
+If **HR Settings → Unlink Payment on Cancellation of Employee Advance** is enabled and a linked Employee Advance is cancelled, its associated Payment Entry references are removed as well.

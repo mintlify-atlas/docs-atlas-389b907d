@@ -1,0 +1,79 @@
+---
+title: 'Leave & Attendance'
+description: 'Manage employee leave policies, allocations, applications, attendance records, and shift schedules in Frappe HR.'
+keywords: ['leave management', 'attendance', 'shifts', 'leave policy', 'leave allocation', 'frappe hr']
+---
+
+Frappe HR provides a complete leave and attendance management system. You can define leave types with custom rules, assign policies to employees, track daily attendance from multiple sources, and automate attendance marking using shift-based check-in logs.
+
+## Key concepts
+
+<AccordionGroup>
+  <Accordion title="Leave Type">
+    A Leave Type defines the rules for a category of leave — such as Annual Leave, Sick Leave, or Compensatory Leave. It controls whether unused leaves carry forward, whether the leave is earned incrementally, whether it counts as leave without pay, and encashment eligibility.
+  </Accordion>
+
+  <Accordion title="Leave Policy">
+    A Leave Policy is a submitted document that groups Leave Types with their annual allocation quantities. One policy can cover multiple leave types. You assign a policy to employees to drive automatic leave allocation.
+  </Accordion>
+
+  <Accordion title="Leave Period">
+    A Leave Period defines the calendar window (for example, January 1 to December 31) for which leave allocations apply. Leave Policy Assignments reference a Leave Period to set `effective_from` and `effective_to` automatically.
+  </Accordion>
+
+  <Accordion title="Leave Allocation">
+    A Leave Allocation is the actual entitlement record created for an employee and leave type within a date range. It stores `new_leaves_allocated`, `carry_forwarded_leaves_count`, and `total_leaves_allocated`. Allocations are submitted documents and can be created manually or automatically via a Leave Policy Assignment.
+  </Accordion>
+
+  <Accordion title="Leave Application">
+    A Leave Application is the request an employee submits to take leave. It references the employee, leave type, date range, and a leave approver. The status moves from `Open` → `Approved` or `Rejected`. Approved and submitted applications reduce the employee's leave balance.
+  </Accordion>
+</AccordionGroup>
+
+## Section overview
+
+<CardGroup cols={2}>
+  <Card title="Leave types" icon="tag" href="/leave-attendance/leave-types">
+    Create and configure leave types including earned leave, carry-forward rules, compensatory leave, and encashment settings.
+  </Card>
+
+  <Card title="Leave policy" icon="file-text" href="/leave-attendance/leave-policy">
+    Build leave policies with annual allocations, assign them to employees, and run bulk allocation through the Leave Control Panel.
+  </Card>
+
+  <Card title="Attendance tracking" icon="calendar-check" href="/leave-attendance/attendance-tracking">
+    Mark attendance manually or automatically from employee check-ins, regularize records with Attendance Requests, and review the Monthly Attendance Sheet.
+  </Card>
+
+  <Card title="Shifts" icon="clock" href="/leave-attendance/shifts">
+    Configure shift types with auto-attendance rules, set up recurring shift schedules, and assign shifts individually or in bulk.
+  </Card>
+</CardGroup>
+
+## Typical workflow
+
+<Steps>
+  <Step title="Configure leave types">
+    Go to **HR > Leaves > Leave Type** and create each leave category your company uses. Set carry-forward, earned leave, and encashment rules as needed.
+  </Step>
+
+  <Step title="Create a leave policy">
+    Go to **HR > Leaves > Leave Policy** and add each leave type with its annual allocation. Submit the policy.
+  </Step>
+
+  <Step title="Define leave periods">
+    Go to **HR > Leaves > Leave Period** and create a period record covering your leave year (for example, Jan 1 – Dec 31). Activate it for the company.
+  </Step>
+
+  <Step title="Assign the policy to employees">
+    Use **HR > Leaves > Leave Control Panel** to bulk-assign the leave policy to a group of employees, or create individual Leave Policy Assignments. Submitting the assignment automatically creates Leave Allocations.
+  </Step>
+
+  <Step title="Configure shifts and attendance">
+    Create Shift Types with your working hours. Enable auto-attendance if you capture employee check-ins from biometric devices or the mobile app. Assign shifts to employees.
+  </Step>
+
+  <Step title="Employees apply for leave">
+    Employees submit Leave Applications. The assigned leave approver approves or rejects them. Approved applications are reflected in attendance records automatically.
+  </Step>
+</Steps>

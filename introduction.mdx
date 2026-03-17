@@ -1,0 +1,96 @@
+---
+title: "Introduction"
+description: "Open source, modern HR and payroll software covering the full employee lifecycle"
+---
+
+<img
+  src="https://media.brand.dev/98adecf7-afcf-4956-9823-a5a3eca08c3f.svg"
+  alt="Frappe HR"
+  style={{ height: "60px", marginBottom: "24px" }}
+/>
+
+# Welcome to Frappe HR
+
+Frappe HR is a complete, open-source Human Resources Management System (HRMS) built on the [Frappe Framework](https://frappeframework.com). It covers every stage of the employee lifecycle — from recruitment and onboarding through day-to-day HR operations to exit management.
+
+Originally a set of modules within ERPNext, Frappe HR was spun out as an independent product from version 14 onwards as the modules matured into a comprehensive HRMS solution.
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get Frappe HR running in minutes using Docker or Frappe Bench
+  </Card>
+  <Card title="Installation" icon="server" href="/installation">
+    Full installation guide for production and development environments
+  </Card>
+  <Card title="Employee Management" icon="users" href="/employee-management/overview">
+    Manage the full employee lifecycle from hire to retire
+  </Card>
+  <Card title="Payroll" icon="money-bill" href="/payroll/overview">
+    Salary structures, payroll runs, and automated tax calculations
+  </Card>
+</CardGroup>
+
+## Key Modules
+
+<CardGroup cols={3}>
+  <Card title="Leave & Attendance" icon="calendar-check" href="/leave-attendance/overview">
+    Leave policies, attendance tracking, and shift management with geolocation check-in
+  </Card>
+  <Card title="Performance Management" icon="chart-line" href="/performance/overview">
+    Appraisal cycles, goal tracking, and KRA-aligned feedback
+  </Card>
+  <Card title="Recruitment" icon="user-plus" href="/recruitment/overview">
+    Job openings, interview scheduling, and offer management
+  </Card>
+  <Card title="Expense Claims" icon="receipt" href="/expense-claims/overview">
+    Employee advances, expense claims, and multi-level approvals
+  </Card>
+  <Card title="Mobile App" icon="mobile" href="/mobile/overview">
+    PWA for leave applications, check-in/check-out, and salary slips on the go
+  </Card>
+  <Card title="Developer Guide" icon="code" href="/developer/local-setup">
+    Set up a local development environment and contribute to Frappe HR
+  </Card>
+</CardGroup>
+
+## What makes Frappe HR different
+
+<AccordionGroup>
+  <Accordion title="Truly open source">
+    Frappe HR is licensed under GPL v3 with no hidden enterprise tiers. All features — including payroll, performance management, and regional tax rules — are available in the open-source version.
+  </Accordion>
+  <Accordion title="Built on the Frappe Framework">
+    Frappe HR inherits the full power of the Frappe Framework: a REST API for every DocType, role-based permissions, a form builder, report builder, and workflow engine — all out of the box.
+  </Accordion>
+  <Accordion title="Deep ERPNext integration">
+    Expense claims post directly to ERPNext accounting. Payroll entries create journal entries. Salary advances link to ERPNext loan management. No manual sync required.
+  </Accordion>
+  <Accordion title="Regional payroll support">
+    Country-specific payroll rules (starting with India: HRA exemption, marginal tax relief) are implemented as regional overrides that plug into the core engine without forking the code.
+  </Accordion>
+  <Accordion title="Mobile-first PWA">
+    Employees can apply for leave, check in/out with geolocation, view salary slips, and submit expense claims directly from the mobile web app — no native app install required.
+  </Accordion>
+</AccordionGroup>
+
+## System requirements
+
+| Component | Requirement |
+|-----------|-------------|
+| Frappe Framework | v15+ |
+| ERPNext | v15+ (required dependency) |
+| Python | 3.10+ |
+| Node.js | 18+ |
+| MariaDB | 10.6+ |
+| Redis | 6+ |
+
+<Note>
+  Frappe HR requires ERPNext to be installed as a dependency. It extends ERPNext's Employee doctype and integrates with its accounting module.
+</Note>
+
+## Community & support
+
+- **[User Forum](https://discuss.erpnext.com/)** — Ask questions, share solutions, and engage with the ERPNext/Frappe HR community
+- **[Telegram Group](https://t.me/frappehr)** — Get instant help from the community
+- **[Frappe School](https://frappe.school)** — Learn Frappe Framework and ERPNext from official courses
+- **[GitHub Issues](https://github.com/frappe/hrms/issues)** — Report bugs and request features

@@ -1,0 +1,272 @@
+---
+title: "Installation"
+description: "Install Frappe HR using Docker, Frappe Bench, or managed Frappe Cloud hosting."
+---
+
+Frappe HR can be installed in three ways depending on your use case:
+
+| Method | Best for |
+|--------|----------|
+| **Docker** | Quickly running a development instance with zero dependency setup |
+| **Frappe Bench** | Local development, customisation, and contributing to the codebase |
+| **Frappe Cloud** | Production deployments without infrastructure management |
+
+## System requirements
+
+All self-hosted installation methods require the following:
+
+| Component | Minimum version | Notes |
+|-----------|----------------|-------|
+| Python | 3.10+ | Required by `pyproject.toml` |
+| Node.js | 18+ | For frontend asset builds |
+| MariaDB | 10.6+ | MySQL is not supported |
+| Redis | 6+ | Used for cache, queue, and real-time |
+| Frappe Framework | v17+ | Auto-installed by bench |
+| ERPNext | v17+ | Required dependency — must be installed before Frappe HR |
+
+<Note>
+  Frappe HR requires ERPNext as a mandatory dependency (`required_apps = ["frappe/erpnext"]`). ERPNext must be installed on the same bench and site before you install Frappe HR.
+</Note>
+
+## Option 1: Docker (development)
+
+Docker is the fastest way to get a working Frappe HR instance. The included `docker-compose.yml` starts MariaDB, Redis, and the Frappe application server, then runs a setup script that installs everything automatically.
+
+### Prerequisites
+
+- [Docker](https://docs.docker.com/get-docker/) 20.10+
+- [Docker Compose](https://docs.docker.com/compose/install/) v2+
+- [Git](https://git-scm.com/downloads)
+
+### Steps
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/frappe/hrms
+    ```
+  </Step>
+
+  <Step title="Start all services">
+    ```bash
+    cd hrms/docker
+    docker-compose up
+    ```
+
+    The `docker-compose.yml` defines three services:
+
+    ```yaml
+    services:
+      mariadb:   # MariaDB 10.8 with utf8mb4 charset
+      redis:     # Redis (alpine) for cache and queues
+      frappe:    # frappe/bench:latest, runs init.sh on first start
+    ```
+
+    The setup script (`init.sh`) automatically:
+    - Initialises a Frappe bench
+    - Fetches ERPNext and Frappe HR
+    - Creates the `hrms.localhost` site with `--admin-password admin`
+    - Installs the `hrms` app
+    - Enables the scheduler and developer mode
+    - Starts the bench server
+  </Step>
+
+  <Step title="Access the application">
+    Once setup completes, open `http://localhost:8000` in your browser.
+
+    Log in with:
+    - **Username:** `Administrator`
+    - **Password:** `admin`
+  </Step>
+</Steps>
+
+### Ports
+
+| Port | Service |
+|------|---------|
+| 8000 | Frappe web server |
+| 9000 | Frappe socket.io server |
+
+<Warning>
+  The Docker setup is intended for development only. It runs in developer mode with default credentials and does not use TLS. Do not expose it to the public internet.
+</Warning>
+
+---
+
+## Option 2: Frappe Bench (local development)
+
+Frappe Bench gives you full control over the installation and is the recommended approach for contributing to Frappe HR or building custom apps on top of it.
+
+### Prerequisites
+
+Install Frappe Bench and its dependencies by following the [official Frappe installation guide](https://frappeframework.com/docs/user/en/installation). You will need Python 3.10+, Node.js 18+, MariaDB 10.6+, and Redis 6+.
+
+### Steps
+
+<Steps>
+  <Step title="Start the bench server">
+    After installing bench, start it in one terminal and keep it running:
+
+    ```bash
+    bench start
+    ```
+  </Step>
+
+  <Step title="Set up the site and install apps">
+    Open a second terminal and run the following commands in order:
+
+    ```bash
+    bench new-site hrms.localhost
+    bench get-app erpnext
+    bench get-app hrms
+    bench --site hrms.localhost install-app hrms
+    bench --site hrms.localhost add-to-hosts
+    ```
+
+    **What each command does:**
+
+    | Command | Description |
+    |---------|-------------|
+    | `bench new-site hrms.localhost` | Creates a new Frappe site with a fresh database |
+    | `bench get-app erpnext` | Downloads ERPNext from GitHub into the `apps/` directory |
+    | `bench get-app hrms` | Downloads Frappe HR from GitHub |
+    | `bench --site hrms.localhost install-app hrms` | Installs Frappe HR (and ERPNext as a dependency) on the site |
+    | `bench --site hrms.localhost add-to-hosts` | Adds `hrms.localhost` to `/etc/hosts` so the domain resolves locally |
+  </Step>
+
+  <Step title="Access the application">
+    Open `http://hrms.localhost:8080` in your browser.
+
+    Use the Administrator password you set during `bench new-site` to log in.
+  </Step>
+</Steps>
+
+### Useful bench commands
+
+```bash
+# Install a specific branch
+bench get-app hrms --branch develop
+
+# Update all apps
+bench update
+
+# Clear cache after changes
+bench --site hrms.localhost clear-cache
+
+# Run migrations after pulling updates
+bench --site hrms.localhost migrate
+```
+
+---
+
+## Option 3: Frappe Cloud (managed hosting)
+
+[Frappe Cloud](https://frappecloud.com) is the officially supported managed hosting platform for Frappe apps. It handles installation, upgrades, backups, monitoring, and support.
+
+<Steps>
+  <Step title="Sign up for Frappe Cloud">
+    Go to [frappecloud.com/hrms/signup](https://frappecloud.com/hrms/signup) to create an account with Frappe HR pre-selected.
+  </Step>
+
+  <Step title="Create a new site">
+    From your Frappe Cloud dashboard, create a new site and select **Frappe HR** from the app marketplace. ERPNext will be added automatically as a dependency.
+  </Step>
+
+  <Step title="Complete the setup wizard">
+    Once the site is provisioned, open it and follow the setup wizard to configure your company, currency, and initial settings.
+  </Step>
+</Steps>
+
+**Frappe Cloud includes:**
+- Automatic minor and patch upgrades
+- Daily off-site backups
+- SSL certificate management
+- 24/7 infrastructure monitoring
+- Support from the Frappe team
+
+<Tip>
+  Frappe Cloud is the fastest path to a production-ready Frappe HR instance if you don't want to manage your own infrastructure.
+</Tip>
+
+---
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Docker setup hangs or exits immediately">
+    Check that Docker has at least 4 GB of memory available. On Docker Desktop (macOS/Windows), go to **Settings > Resources** and increase the memory limit.
+
+    View logs for the specific failing service:
+
+    ```bash
+    docker-compose logs frappe
+    docker-compose logs mariadb
+    ```
+  </Accordion>
+
+  <Accordion title="Port 8000 is already in use">
+    Another process is already listening on port 8000. Stop it, or edit `docker-compose.yml` to map to a different host port:
+
+    ```yaml
+    ports:
+      - 8080:8000  # change 8080 to any free port
+    ```
+  </Accordion>
+
+  <Accordion title="bench new-site fails with a database connection error">
+    Verify that MariaDB is running and that the root password matches what bench expects. By default, bench uses `root` with no password unless you configured otherwise during the Frappe Bench installation.
+
+    ```bash
+    # Test the connection manually
+    mysql -u root -p -h 127.0.0.1
+    ```
+  </Accordion>
+
+  <Accordion title="ERPNext app not found when installing hrms">
+    Frappe HR requires ERPNext to be installed on the same site first. Ensure you ran `bench get-app erpnext` before `bench --site hrms.localhost install-app hrms`.
+
+    To check which apps are installed on a site:
+
+    ```bash
+    bench --site hrms.localhost list-apps
+    ```
+  </Accordion>
+
+  <Accordion title="Python version error during bench init">
+    Frappe HR requires Python 3.10 or later (`requires-python = ">=3.10"` in `pyproject.toml`). Check your active Python version:
+
+    ```bash
+    python3 --version
+    ```
+
+    If you have multiple Python versions installed, use `pyenv` or specify the version explicitly when creating the bench:
+
+    ```bash
+    bench init --python /path/to/python3.10 frappe-bench
+    ```
+  </Accordion>
+
+  <Accordion title="Redis connection errors on startup">
+    Frappe requires Redis for caching, queuing, and real-time features. Ensure Redis is running:
+
+    ```bash
+    redis-cli ping
+    # Expected response: PONG
+    ```
+
+    If Redis is not running, start it with your system's service manager (e.g., `sudo systemctl start redis` on Ubuntu).
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Walk through creating your first company and employee after installation.
+  </Card>
+  <Card title="Employee management" icon="users" href="/employee-management/overview">
+    Configure departments, designations, and employee records.
+  </Card>
+</CardGroup>

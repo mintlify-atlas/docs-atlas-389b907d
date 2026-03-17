@@ -1,0 +1,162 @@
+---
+title: "Payroll entry"
+description: "Run payroll for a pay period: filter employees, generate salary slips in bulk, submit them, and produce journal entries and bank payment entries in ERPNext."
+keywords: ["payroll entry", "salary slips", "journal entry", "bank entry", "payroll correction", "salary withholding"]
+---
+
+A Payroll Entry is the document that orchestrates a payroll run for a given company and pay period. It collects eligible employees, creates their salary slips, submits them, and posts the corresponding accounting entries.
+
+## Creating a payroll entry
+
+<Steps>
+  <Step title="Open Payroll Entry">
+    Go to **Payroll > Payroll Entry > New**.
+  </Step>
+  <Step title="Set pay period and frequency">
+    Select the **Company**, **Payroll Frequency**, and the **Start Date**. Frappe HR auto-fills **End Date** based on the frequency:
+    - `Monthly` — calendar month
+    - `Fortnightly` — 14 days from start
+    - `Bimonthly` — first half (1–15) or second half (16–end) of the month
+    - `Weekly` — 7 days
+    - `Daily` — single day
+
+    Set **Posting Date** (defaults to today) and the **Payroll Payable Account**.
+  </Step>
+  <Step title="Filter employees (optional)">
+    Narrow the employee set by filling any combination of **Department**, **Designation**, **Branch**, or **Grade**. Leave them blank to include all eligible employees.
+  </Step>
+  <Step title="Get employees">
+    Click **Get Employees**. Frappe HR runs `fill_employee_details()`, which queries:
+    - Employees with a submitted Salary Structure Assignment matching the company, currency, and payroll frequency
+    - Employees who joined on or before the end date and have not been relieved before the start date
+    - Employees not already in a submitted salary slip for the same period
+
+    Employees with an active Salary Withholding for the period are marked `is_salary_withheld = 1` in the employee table.
+  </Step>
+  <Step title="Check attendance (optional)">
+    Enable **Validate Attendance** to surface employees with unmarked attendance days before creating slips. The payroll entry cannot be submitted with unmarked attendance when this flag is on.
+  </Step>
+  <Step title="Submit the payroll entry">
+    Click **Submit**. On submission, `create_salary_slips()` runs. For more than 30 employees, slip creation is enqueued as a background job and the entry status changes to `Queued`. For 30 or fewer employees it runs synchronously.
+  </Step>
+  <Step title="Submit salary slips">
+    After slips are created, click **Submit Salary Slips**. The system submits each slip and then calls `make_accrual_jv_entry()` on the successfully submitted slips to post the journal entry.
+
+    If any slip's net pay is negative, that slip is skipped and listed in a failure report.
+  </Step>
+  <Step title="Create bank payment">
+    Click **Make Bank Entry** to produce a Bank Entry journal that:
+    - Credits the **Payment Account** for the total net payable
+    - Debits the **Payroll Payable Account** (one line per employee if employee-wise accounting is enabled, or a single line otherwise)
+  </Step>
+</Steps>
+
+## Accounting entries
+
+When you submit salary slips via the Payroll Entry, `submit_salary_slips_for_employees()` calls `make_accrual_jv_entry()`, which creates a **Journal Entry** with the following structure:
+
+| Side | Account | Amount |
+|------|---------|--------|
+| Debit | Salary expense accounts (per component) | Total earnings |
+| Credit | Deduction accounts (per component) | Total deductions |
+| Credit | Payroll Payable Account | Net payable |
+
+The journal entry is auto-submitted. Its name is stored in `journal_entry` on each salary slip.
+
+When you click **Make Bank Entry**, a second **Bank Entry** journal is created:
+
+| Side | Account | Amount |
+|------|---------|--------|
+| Debit | Payroll Payable Account | Net payable |
+| Credit | Bank/Payment Account | Net payable |
+
+<Note>
+  If **Process Payroll Accounting Entry Based on Employee** is enabled in Payroll Settings, both journal entries are broken down by employee with `party_type = Employee`.
+</Note>
+
+### Cost center allocation
+
+Accounting entries are split across cost centers. Frappe HR looks for cost center percentages in the Salary Structure Assignment's `payroll_cost_centers` table. If none are set, it falls back to the employee's `payroll_cost_center`, then the department's `payroll_cost_center`, and finally the Payroll Entry's own `cost_center`.
+
+## Payroll entry fields reference
+
+| Field | Description |
+|-------|-------------|
+| `company` | Company for this payroll run |
+| `payroll_frequency` | Frequency: Monthly, Fortnightly, Bimonthly, Weekly, Daily |
+| `start_date` / `end_date` | Pay period boundary dates |
+| `posting_date` | Journal entry posting date |
+| `department` | Optional filter |
+| `designation` | Optional filter |
+| `branch` | Optional filter |
+| `grade` | Optional filter |
+| `cost_center` | Default cost center for accounting entries |
+| `payroll_payable_account` | Must be of type **Payable** |
+| `payment_account` | Bank account for the bank payment entry |
+| `currency` | Payroll currency |
+| `exchange_rate` | Conversion rate to company currency |
+| `validate_attendance` | Block submission if attendance is unmarked |
+| `deduct_tax_for_unsubmitted_tax_exemption_proof` | Force full tax deduction even if proof is not submitted |
+| `salary_slips_created` | Set to `1` after slip creation completes |
+| `salary_slips_submitted` | Set to `1` after all slips are submitted |
+| `status` | Draft → Queued → Submitted / Failed |
+
+## Payroll correction
+
+Payroll Correction (`payroll_correction`) lets you reverse Leave Without Pay (LWP) days recorded in a past period and issue arrears in the current payroll cycle — without cancelling and reprocessing the original salary slip.
+
+### How it works
+
+<Steps>
+  <Step title="Create a Payroll Correction">
+    Go to **Payroll > Payroll Correction > New**. Select the **Employee**, **Company**, and **Payroll Period**.
+  </Step>
+  <Step title="Select the month to correct">
+    Set **Select Month for LWP Reversal**. Frappe HR auto-fetches the corresponding **Salary Slip Reference** and shows the slip's `working_days`, `payment_days`, and `lwp_days`.
+  </Step>
+  <Step title="Enter days to reverse">
+    Set **Days to Reverse** (cannot exceed the `lwp_days` on the original slip). Frappe HR computes the arrear amounts for all eligible components and populates the **Earning Arrears**, **Deduction Arrears**, and **Accrual Arrears** tables.
+  </Step>
+  <Step title="Set the payroll date and submit">
+    Set **Payroll Date** — this is the date the arrear Additional Salaries will carry. Submit the Payroll Correction document. It creates submitted Additional Salary records for each arrear component, which the next payroll run picks up automatically.
+  </Step>
+</Steps>
+
+Payroll Corrections are named with the format `PAYCORR-{payroll_period}-{#####}` and are submittable documents.
+
+## Salary withholding
+
+Salary Withholding (`salary_withholding`) lets you hold an employee's salary for one or more payroll cycles — for example, during an investigation or when serving a notice period — and release it later.
+
+### Withholding a salary
+
+<Steps>
+  <Step title="Create a Salary Withholding">
+    Go to **Payroll > Salary Withholding > New**. Select the **Employee** and set **Posting Date**.
+  </Step>
+  <Step title="Set withholding cycles">
+    Enter **Number of Withholding Cycles** and the **From Date**. The **To Date** is calculated automatically. Add a **Reason for Withholding Salary** for your records.
+  </Step>
+  <Step title="Submit">
+    Submit the document. Its status becomes `Withheld`.
+  </Step>
+</Steps>
+
+When the Payroll Entry calls `fill_employee_details()`, it checks for active withholdings via `get_salary_withholdings()`. Affected employees appear in the employee list with `is_salary_withheld = 1` and their salary slips are created with status `Withheld`.
+
+To pay withheld salaries, use **Make Bank Entry** on the Payroll Entry and enable the **For Withheld Salaries** option. This creates a bank entry only for the withheld slips and calls `link_bank_entry_in_salary_withholdings()` to update the withholding record.
+
+### Withholding statuses
+
+| Status | Meaning |
+|--------|----------|
+| Draft | Created but not submitted |
+| Withheld | Submitted; salary is on hold |
+| Released | Withheld salary has been paid |
+| Cancelled | Withholding was cancelled |
+
+## Overtime slips
+
+If **Create Overtime Slip** is enabled in Payroll Settings, the Payroll Entry form shows an overtime step indicator. Use **Create Overtime Slips** and **Submit Overtime Slips** buttons before creating salary slips to ensure overtime is included in the same payroll cycle.
+
+For more than 30 employees, both operations are enqueued as background jobs.

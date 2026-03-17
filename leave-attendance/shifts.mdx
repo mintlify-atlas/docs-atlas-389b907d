@@ -1,0 +1,191 @@
+---
+title: 'Shifts'
+description: 'Create shift types with auto-attendance rules, define recurring shift schedules, and assign shifts to employees individually or in bulk.'
+keywords: ['shift type', 'shift schedule', 'shift assignment', 'auto attendance', 'shift assignment tool', 'frappe hr']
+---
+
+Frappe HR's shift system lets you define working hours, configure automatic attendance marking from Employee Check-in logs, and manage shift assignments for your workforce.
+
+## Shift Type
+
+A Shift Type defines the timing and attendance rules for a shift. Go to **HR > Shifts > Shift Type > New**.
+
+### Basic timing
+
+| Field | Description |
+|---|---|
+| `start_time` | Shift start time (required). |
+| `end_time` | Shift end time (required). Shifts that span midnight are supported — set `end_time` earlier than `start_time`. |
+| `holiday_list` | Override the default holiday list for employees on this shift. |
+| `color` | Roster color for visual scheduling: Blue, Cyan, Fuchsia, Green, Lime, Orange, Pink, Red, Violet, or Yellow. |
+
+<Note>
+  Start time and end time must differ. The total shift window — including the check-in and check-out buffers — must be less than 24 hours to prevent overlapping with itself.
+</Note>
+
+### Check-in window
+
+Two buffer fields control when check-ins are accepted for attendance purposes:
+
+- **Begin check-in before shift start time (in minutes)** (`begin_check_in_before_shift_start_time`): Default 60 minutes. Check-ins before this window are ignored.
+- **Allow check-out after shift end time (in minutes)** (`allow_check_out_after_shift_end_time`): Default 60 minutes. Check-outs after this window are ignored.
+
+### Auto-attendance
+
+Enable **Enable Auto Attendance** (`enable_auto_attendance`) to have Frappe HR automatically create Attendance records from Employee Check-in logs.
+
+<Steps>
+  <Step title="Enable auto attendance">
+    Check `enable_auto_attendance`. The **Auto Attendance Settings** section appears.
+  </Step>
+
+  <Step title="Set the processing start date">
+    Set **Process Attendance After** (`process_attendance_after`). Attendance is only auto-marked for dates on or after this date. This prevents re-processing historical data when you first enable the feature.
+  </Step>
+
+  <Step title="Configure last sync">
+    Set **Last Sync of Checkin** (`last_sync_of_checkin`). The scheduler processes check-ins with `shift_actual_end` before this datetime. You can update this manually or enable **Automatically update Last Sync of Checkin** (`auto_update_last_sync`) for single-device setups (recommended for a single biometric device or mobile app check-ins).
+  </Step>
+
+  <Step title="Set working hours thresholds">
+    - **Working Hours Threshold for Half Day** (`working_hours_threshold_for_half_day`): If total working hours are below this value, the attendance status is `Half Day`. Set to 0 to disable.
+    - **Working Hours Threshold for Absent** (`working_hours_threshold_for_absent`): If total working hours are below this value, the attendance status is `Absent`. Set to 0 to disable.
+
+    The absent threshold is evaluated first. If working hours are below the absent threshold, the status is `Absent` regardless of the half-day threshold.
+  </Step>
+
+  <Step title="Choose how check-ins determine attendance">
+    **Determine Check-in and Check-out** (`determine_check_in_and_check_out`) controls how IN/OUT pairs are resolved:
+
+    - **Alternating entries as IN and OUT during the same shift**: The first log is treated as IN, the second as OUT, alternating. Use this for biometric devices that do not distinguish log type.
+    - **Strictly based on Log Type in Employee Checkin**: Uses the `log_type` field (`IN` or `OUT`) on each Employee Checkin record.
+
+    **Working Hours Calculation Based On** (`working_hours_calculation_based_on`) determines which check-in pairs count:
+
+    - **First Check-in and Last Check-out**: Uses only the first IN and last OUT log of the shift.
+    - **Every Valid Check-in and Check-out**: Sums all valid IN/OUT pairs.
+  </Step>
+</Steps>
+
+### Late entry and early exit marking
+
+Enable grace period tracking to flag employees who arrive late or leave early.
+
+| Field | Description |
+|---|---|
+| `enable_late_entry_marking` | Check to enable late entry detection. |
+| `late_entry_grace_period` | Minutes after shift start before a check-in is flagged as late. |
+| `enable_early_exit_marking` | Check to enable early exit detection. |
+| `early_exit_grace_period` | Minutes before shift end that a check-out is flagged as early. |
+
+When late entry or early exit is detected, the `late_entry` or `early_exit` flag on the resulting Attendance record is set to `1`.
+
+### Holiday attendance
+
+- **Mark Auto Attendance on Holidays** (`mark_auto_attendance_on_holidays`): When enabled, attendance is marked even on holiday dates if Employee Check-in logs exist for that date.
+
+### Overtime
+
+- **Allow Overtime** (`allow_overtime`): Enable to track overtime for this shift.
+- **Overtime Type** (`overtime_type`): Link to an Overtime Type document that defines overtime calculation rules.
+
+## How auto-attendance works
+
+The scheduler runs `process_auto_attendance_for_all_shifts` periodically. For each Shift Type with `enable_auto_attendance` enabled, the engine:
+
+1. Fetches all unprocessed Employee Check-in logs for this shift that fall before `last_sync_of_checkin`.
+2. Groups logs by employee and shift occurrence.
+3. For each group, calculates working hours using the configured method and resolves IN/OUT times.
+4. Applies the absent and half-day thresholds to determine `attendance_status`.
+5. Checks late entry and early exit grace periods.
+6. Creates an Attendance record and links all logs to it via `mark_attendance_and_link_log`.
+7. After processing check-ins, iterates over all employees assigned to this shift and marks `Absent` for any working day with no attendance record (from `process_attendance_after` up to one day before `last_sync_of_checkin`).
+
+<Warning>
+  Absent records are marked one day after the shift end to allow time for manual attendance entries to be created before the auto-absent runs. If an employee's check-in logs are missing and the device sync is delayed, increase `last_sync_of_checkin` only after confirming all logs are received.
+</Warning>
+
+You can also trigger processing manually from the Shift Type form by clicking **Process Auto Attendance**. For large datasets (over 1,000 unprocessed logs), the job is queued in the background.
+
+## Shift Schedule
+
+A Shift Schedule defines a recurring pattern for a shift type. Use it to assign shifts that repeat on specific days of the week.
+
+Go to **HR > Shifts > Shift Schedule > New**.
+
+| Field | Description |
+|---|---|
+| Name | Set by you — use a descriptive name like `Morning Shift - Mon to Fri`. |
+| `shift_type` | The Shift Type this schedule applies to. Required. |
+| `frequency` | How often the pattern repeats: `Every Week`, `Every 2 Weeks`, `Every 3 Weeks`, or `Every 4 Weeks`. Required. |
+| `repeat_on_days` | Table of days (Monday through Sunday) on which the shift is active for this frequency. Required. |
+
+Submit the Shift Schedule to make it available for assignment.
+
+## Shift Assignment
+
+A Shift Assignment records that a specific employee works a specific shift for a date range.
+
+Go to **HR > Shifts > Shift Assignment > New**.
+
+| Field | Description |
+|---|---|
+| `employee` | The employee being assigned. Required. |
+| `shift_type` | The Shift Type to assign. Required. |
+| `start_date` | Effective start date. Required. |
+| `end_date` | Effective end date. Leave blank for an open-ended assignment. |
+| `status` | `Active` or `Inactive`. Active assignments are used for auto-attendance processing. |
+| `shift_location` | Optional link to a Shift Location for geo-fencing or reporting. |
+| `overtime_type` | Overrides the Overtime Type from the Shift Type if different for this employee. |
+
+Save and submit the assignment. The assignment feeds into `get_assigned_employees` so the auto-attendance engine knows which employees to process for the shift.
+
+<Note>
+  An employee can also have a **Default Shift** set on their Employee record. The auto-attendance engine checks both active Shift Assignments and the default shift when determining which employees to process absent marking for.
+</Note>
+
+## Shift Assignment Tool
+
+The Shift Assignment Tool is a single-page utility for bulk shift operations. Go to **HR > Shifts > Shift Assignment Tool**.
+
+Select an **Action**:
+
+<Tabs>
+  <Tab title="Assign Shift">
+    Creates individual Shift Assignment records for multiple employees at once.
+
+    1. Set **Action** to `Assign Shift`.
+    2. Select **Shift Type**, **Start Date**, optional **End Date**, **Status**, and **Shift Location**.
+    3. Use Quick Filters (Branch, Department, Designation, Employee Grade, Employment Type) or Advanced Filters to narrow the employee list.
+    4. Select employees from the grid.
+    5. Click **Assign Shift**.
+
+    Frappe HR creates a Shift Assignment for each selected employee.
+  </Tab>
+
+  <Tab title="Assign Shift Schedule">
+    Creates Shift Schedule Assignments for recurring patterns.
+
+    1. Set **Action** to `Assign Shift Schedule`.
+    2. Select **Shift Schedule**, **Start Date**, optional **End Date**, and **Shift Location**.
+    3. Filter and select employees.
+    4. Click **Assign Shift Schedule**.
+
+    This creates a **Shift Schedule Assignment** for each selected employee, which in turn generates individual Shift Assignments according to the schedule's repeat pattern.
+  </Tab>
+
+  <Tab title="Process Shift Requests">
+    Bulk-processes pending Shift Requests submitted by employees.
+
+    1. Set **Action** to `Process Shift Requests`.
+    2. Use the **Shift Request Filters** section to filter by Shift Type, Approver, From Date, and To Date.
+    3. Select the requests to process.
+    4. Click **Approve** or **Reject**.
+
+    Processing a Shift Request creates a Shift Assignment for the approved request.
+  </Tab>
+</Tabs>
+
+<Tip>
+  Use **Assign Shift Schedule** at the start of the year to set up recurring patterns for your entire workforce in a single operation. Individual schedule exceptions can be handled by creating or cancelling specific Shift Assignments.
+</Tip>

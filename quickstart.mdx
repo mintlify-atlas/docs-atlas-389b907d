@@ -1,80 +1,176 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Get Frappe HR running locally with Docker in under 10 minutes."
 ---
 
-## Get started in three steps
+This guide uses Docker to spin up a fully working Frappe HR instance — no manual dependency management required. You'll go from zero to a running HR system in a single terminal session.
 
-Get your documentation site running locally and make your first customization.
+<Note>
+  For production deployments or local bench-based development, see the [full installation guide](/installation).
+</Note>
 
-### Step 1: Set up your local environment
+## Prerequisites
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+Before you begin, make sure you have the following installed:
 
-### Step 2: Deploy your changes
+| Tool | Version | Install guide |
+|------|---------|---------------|
+| Docker | 20.10+ | [docs.docker.com](https://docs.docker.com/get-docker/) |
+| Docker Compose | v2+ | [docs.docker.com/compose](https://docs.docker.com/compose/install/) |
+| Git | any | [git-scm.com](https://git-scm.com/downloads) |
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+## Set up and start Frappe HR
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+<Steps>
+  <Step title="Clone the repository">
+    Clone the Frappe HR repository to your local machine:
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    ```bash
+    git clone https://github.com/frappe/hrms
+    ```
+  </Step>
 
-### Step 3: Go live
+  <Step title="Start the Docker containers">
+    Navigate to the `docker` directory and start all services:
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    ```bash
+    cd hrms/docker
+    docker-compose up
+    ```
+
+    Docker Compose starts three services:
+    - `mariadb` — the database
+    - `redis` — cache and queue
+    - `frappe` — the application server, which runs the `init.sh` setup script on first start
+
+    The setup script automatically:
+    - Initialises a new Frappe bench
+    - Installs ERPNext and Frappe HR
+    - Creates the `hrms.localhost` site
+    - Enables the scheduler and developer mode
+
+    <Warning>
+      First-time setup downloads app dependencies and can take 10–20 minutes depending on your internet connection. Watch the terminal output for progress.
+    </Warning>
+  </Step>
+
+  <Step title="Wait for the ready message">
+    The setup is complete when you see output similar to:
+
+    ```
+    bench start
+    ```
+
+    followed by Frappe's standard startup logs. The server is ready when no new errors appear and you see workers initialising.
+  </Step>
+
+  <Step title="Open Frappe HR in your browser">
+    Navigate to:
+
+    ```
+    http://localhost:8000
+    ```
+
+    You should see the Frappe login screen.
+  </Step>
+
+  <Step title="Log in">
+    Use the default credentials to log in:
+
+    | Field | Value |
+    |-------|-------|
+    | Username | `Administrator` |
+    | Password | `admin` |
+
+    <Warning>
+      Change the Administrator password immediately after your first login. These defaults are for local development only — never use them in a production environment.
+    </Warning>
+  </Step>
+</Steps>
+
+## First steps after login
+
+Once you're logged in, complete these steps to make Frappe HR usable.
+
+### Create your company
+
+Frappe HR requires at least one company to be configured before you can create employees or run payroll.
+
+<Steps>
+  <Step title="Open the Company form">
+    In the search bar at the top, type **Company** and select it from the results, or navigate to:
+
+    **Setup > Company**
+  </Step>
+
+  <Step title="Fill in the required fields">
+    Provide at minimum:
+
+    - **Company Name** — your organisation's legal name
+    - **Default Currency** — the currency used for payroll and expenses
+    - **Country** — determines default tax and regional settings
+  </Step>
+
+  <Step title="Save the record">
+    Click **Save**. Frappe HR automatically creates default accounts and fixtures for your company.
+  </Step>
+</Steps>
+
+### Add your first employee
+
+<Steps>
+  <Step title="Navigate to the Employee list">
+    In the search bar, type **Employee** and select it, or navigate to:
+
+    **Frappe HR > Employees > Employee**
+  </Step>
+
+  <Step title="Create a new employee">
+    Click **New** and fill in the required fields:
+
+    - **Employee Name** — full name
+    - **Company** — select the company you just created
+    - **Department** — create one if needed
+    - **Date of Joining** — the employee's start date
+    - **Employment Type** — e.g. Full-time, Part-time
+  </Step>
+
+  <Step title="Save the record">
+    Click **Save**. The employee record is now active and ready for leave allocation, payroll, and expense claims.
+  </Step>
+</Steps>
+
+## Stopping and restarting
+
+To stop the containers:
+
+```bash
+docker-compose down
+```
+
+To restart (data is preserved in the `mariadb-data` volume):
+
+```bash
+docker-compose up
+```
+
+<Tip>
+  On subsequent starts, the `init.sh` script detects the existing bench and skips setup, so the server starts much faster.
+</Tip>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Full installation guide" icon="server" href="/installation">
+    Set up Frappe HR with Frappe Bench for local development, or deploy to Frappe Cloud for managed hosting.
+  </Card>
+  <Card title="Employee management" icon="users" href="/employee-management/overview">
+    Manage the full employee lifecycle — onboarding, transfers, promotions, and exit interviews.
+  </Card>
+  <Card title="Leave & attendance" icon="calendar-check" href="/leave-attendance/overview">
+    Configure leave policies, holiday lists, and attendance tracking.
+  </Card>
+  <Card title="Payroll" icon="money-bill" href="/payroll/overview">
+    Create salary structures, assign them to employees, and run your first payroll.
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

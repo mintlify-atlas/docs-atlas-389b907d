@@ -1,0 +1,147 @@
+---
+title: 'Docker setup'
+description: 'Run a complete Frappe HR development environment using Docker and docker-compose.'
+keywords: ['frappe hr', 'docker', 'docker-compose', 'development', 'container']
+---
+
+The Docker setup is the fastest way to get a running Frappe HR instance without manually installing Python, Node, MariaDB, or Redis on your machine.
+
+## Prerequisites
+
+You need the following tools installed and running before you start:
+
+- [Docker Engine](https://docs.docker.com/engine/install/) (v20+)
+- [Docker Compose](https://docs.docker.com/compose/install/) (v2+ — ships with Docker Desktop)
+- [Git](https://git-scm.com/)
+
+Verify your installation:
+
+```bash
+docker --version
+docker compose version
+git --version
+```
+
+## Starting the environment
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/frappe/hrms
+    ```
+  </Step>
+
+  <Step title="Navigate to the docker directory">
+    ```bash
+    cd hrms/docker
+    ```
+  </Step>
+
+  <Step title="Start the containers">
+    ```bash
+    docker-compose up
+    ```
+
+    Docker Compose starts three services defined in `docker/docker-compose.yml`:
+
+    | Service | Image | Role |
+    |---------|-------|------|
+    | `mariadb` | `mariadb:10.8` | Database |
+    | `redis` | `redis:alpine` | Cache, queue, and Socket.IO |
+    | `frappe` | `frappe/bench:latest` | Application server |
+
+    The first run executes `docker/init.sh`, which:
+    1. Initialises a new bench (`bench init`)
+    2. Points bench at the `mariadb` and `redis` containers
+    3. Fetches ERPNext and Frappe HR
+    4. Creates a site at `hrms.localhost`
+    5. Installs the `hrms` app
+    6. Enables developer mode and the scheduler
+    7. Starts all Frappe processes with `bench start`
+
+    <Note>
+      The first run takes several minutes because it downloads app dependencies and runs database migrations. Wait until you see `bench start` output before opening the browser.
+    </Note>
+  </Step>
+
+  <Step title="Open the application">
+    Once setup is complete, open `http://localhost:8000` in your browser.
+
+    Log in with the default credentials:
+
+    - **Username:** `Administrator`
+    - **Password:** `admin`
+  </Step>
+</Steps>
+
+## Stopping and restarting
+
+<CodeGroup>
+
+```bash Stop containers
+# Stop and remove containers (data is preserved in volumes)
+docker-compose down
+```
+
+```bash Restart containers
+# Restart existing containers
+docker-compose up
+```
+
+```bash Rebuild and restart
+# Force rebuild the frappe image and restart
+docker-compose up --build
+```
+
+```bash Stop and delete all data
+# WARNING: removes the mariadb-data volume (all database data lost)
+docker-compose down -v
+```
+
+</CodeGroup>
+
+<Warning>
+  Running `docker-compose down -v` removes the `mariadb-data` named volume and **permanently deletes all your site data**. Only use this when you want a clean slate.
+</Warning>
+
+## Where data is persisted
+
+The `docker-compose.yml` defines a named volume:
+
+```yaml
+volumes:
+  mariadb-data:
+```
+
+MariaDB stores all database files in this volume (`/var/lib/mysql` inside the container). The volume persists across `docker-compose down` and `docker-compose up` cycles, so your site data survives container restarts.
+
+The `frappe` service mounts the `docker/` directory into the container at `/workspace`:
+
+```yaml
+volumes:
+  - .:/workspace
+```
+
+This is how `init.sh` is accessible inside the container.
+
+## Exposed ports
+
+| Port | Service |
+|------|---------|
+| `8000` | Frappe web server (gunicorn) |
+| `9000` | Frappe Socket.IO server |
+
+## Running bench commands inside the container
+
+To run `bench` commands against the running container:
+
+```bash
+# Open a shell in the frappe container
+docker-compose exec frappe bash
+
+# Inside the container, navigate to the bench directory
+cd ~/frappe-bench
+
+# Run any bench command, for example:
+bench --site hrms.localhost run-tests --app hrms
+```

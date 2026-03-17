@@ -1,0 +1,83 @@
+---
+title: "Payroll overview"
+description: "Process salaries, automate tax calculations, and generate pay slips for your entire workforce using Frappe HR's payroll engine."
+keywords: ["payroll", "salary", "pay slip", "payroll entry", "salary structure", "frappe hr"]
+---
+
+Frappe HR's payroll module handles the full cycle from salary component definition through final payment accounting. It integrates directly with ERPNext to post journal entries automatically when you submit a payroll run.
+
+## How payroll works
+
+Payroll flows through five stages. Each stage produces a document that feeds the next:
+
+| Stage | Document | What it does |
+|-------|----------|--------------|
+| 1 | **Salary Component** | Defines individual earnings and deductions (Basic, HRA, PF, etc.) with optional Python formula or fixed amount |
+| 2 | **Salary Structure** | Groups components into a named pay template with payroll frequency |
+| 3 | **Salary Structure Assignment** | Assigns a structure to an employee from a specific date, sets `base` and `variable` pay, and links an Income Tax Slab |
+| 4 | **Payroll Entry** | Creates salary slips in bulk for a pay period and submits them |
+| 5 | **Salary Slip** | Per-employee pay document that calculates net pay; submission posts a journal entry |
+
+<CardGroup cols={2}>
+  <Card title="Salary structures" icon="table-columns" href="/payroll/salary-structures">
+    Create salary components and structures, assign them to employees, and add one-time payments with Additional Salary
+  </Card>
+  <Card title="Payroll entry" icon="play" href="/payroll/payroll-entry">
+    Run payroll for a period, filter by department or branch, create and submit salary slips in bulk, and generate journal entries
+  </Card>
+  <Card title="Salary slip" icon="file-invoice" href="/payroll/salary-slip">
+    Understand the anatomy of a salary slip, email slips to employees, and let employees view their own slips
+  </Card>
+  <Card title="Taxation" icon="landmark" href="/payroll/taxation">
+    Configure Income Tax Slabs, manage tax exemption declarations and proof submissions, and handle India-specific HRA exemption
+  </Card>
+</CardGroup>
+
+## Payroll workflow in detail
+
+<Steps>
+  <Step title="Define salary components">
+    Go to **Payroll > Salary Component** and create earnings (Basic Salary, HRA, Allowances) and deductions (Provident Fund, TDS, Professional Tax). Set a fixed `amount` or enable **Amount based on formula** and write a Python expression.
+  </Step>
+  <Step title="Build a salary structure">
+    Go to **Payroll > Salary Structure**. Add your components to the **Earnings** and **Deductions** tables. Set **Payroll Frequency** (Monthly, Fortnightly, Bimonthly, Weekly, or Daily). Submit the structure.
+  </Step>
+  <Step title="Assign the structure to employees">
+    Go to **Payroll > Salary Structure Assignment** (or use **Bulk Salary Structure Assignment** for multiple employees). Select the employee, structure, and effective `from_date`. Set the `base` and `variable` amounts. Optionally link an **Income Tax Slab**. Submit.
+  </Step>
+  <Step title="Create a payroll entry">
+    Go to **Payroll > Payroll Entry**. Set the company, payroll frequency, and pay period dates. Optionally filter by department, designation, branch, or grade. Click **Get Employees**, then **Create Salary Slips**.
+  </Step>
+  <Step title="Submit salary slips">
+    Review the generated salary slips, then click **Submit Salary Slips** on the Payroll Entry. Submitting creates an accrual journal entry in ERPNext debiting expense accounts and crediting the payroll payable account.
+  </Step>
+  <Step title="Make bank payment">
+    After submission, click **Make Bank Entry** to create a Bank Entry journal that debits the payroll payable account and credits the bank/payment account.
+  </Step>
+</Steps>
+
+## Key concepts
+
+<AccordionGroup>
+  <Accordion title="Payment days and leave without pay">
+    Each salary slip calculates `payment_days` by subtracting leave without pay (LWP) and absent days from total working days in the period. Components with **Depends on Payment Days** enabled are pro-rated accordingly: `amount * payment_days / total_working_days`.
+  </Accordion>
+  <Accordion title="Statistical components">
+    A component marked **Statistical Component** is computed and stored in the formula context but does not appear as a line item on the salary slip and does not post to accounting. Use statistical components to pre-calculate intermediate values (e.g., a gross base figure) that other formulas reference by abbreviation.
+  </Accordion>
+  <Accordion title="Flexible benefits">
+    Earnings marked **Is Flexible Benefit** let employees allocate an annual benefit budget across multiple components (e.g., meal vouchers, telephone reimbursement). You configure the payout method: accrue and pay at period end, pay only on claim, or allow claim for the full amount upfront.
+  </Accordion>
+  <Accordion title="Timesheet-based payroll">
+    If a salary structure has **Salary Slip Based on Timesheet** enabled, the salary slip pulls submitted timesheets for the employee within the period and multiplies total hours by the configured `hour_rate` to compute wages.
+  </Accordion>
+  <Accordion title="Multi-currency payroll">
+    A salary structure carries a `currency`. During payroll entry creation you set an `exchange_rate` so that amounts are converted to the company's base currency in the journal entry.
+  </Accordion>
+</AccordionGroup>
+
+## Related modules
+
+- **Leave & Attendance** — leave without pay flows from approved leave applications or attendance records into each salary slip's `leave_without_pay` field.
+- **ERPNext Loans** — if the Lending app is installed, loan repayment schedules are pulled into the salary slip and deducted from net pay.
+- **ERPNext Accounting** — payroll submission creates journal entries; bank payment creates bank entries in ERPNext's General Ledger.

@@ -1,0 +1,140 @@
+---
+title: "Transfers and promotions"
+description: "Transfer employees between departments, branches, or companies, and record promotions with revised compensation — all with automatic Employee master updates and full property history."
+keywords: ["employee transfer", "employee promotion", "department transfer", "inter-company transfer", "promotion", "CTC", "property history"]
+---
+
+Frappe HR provides two separate doctypes for lateral and vertical employee movements:
+
+- **Employee Transfer** — moves an employee to a different department, branch, or company.
+- **Employee Promotion** — records a change in grade, designation, or responsibility, with optional CTC revision.
+
+Both doctypes use the **Employee Property History** child table to specify exactly which fields change, and both update the Employee master atomically on submission.
+
+## Employee Transfer
+
+### When to use
+
+Use Employee Transfer when an employee changes their department, branch, reporting line, or company. If the employee moves to a legally distinct entity, you can optionally generate a new Employee ID for the destination company.
+
+### Creating a transfer
+
+Go to **HR > Employee Lifecycle > Employee Transfer > New**.
+
+| Field | Notes |
+|---|---|
+| `employee` | The employee being transferred (required). |
+| `transfer_date` | Effective date of the transfer (required). You cannot submit the document before this date. |
+| `company` | Fetched from the Employee master; the current company. |
+| `new_company` | The destination company if this is an inter-company transfer. |
+| `department` | Read-only; shows the employee's current department fetched from the Employee master. |
+| `transfer_details` | Table of **Employee Property History** rows specifying every field that changes (required). |
+| `create_new_employee_id` | Check this to generate a new Employee record in the destination company. |
+
+### Transfer details table
+
+The `transfer_details` table (doctype: **Employee Property History**) contains one row per field being changed. Each row stores:
+
+- The **fieldname** on the Employee doctype (e.g., `department`, `branch`, `designation`).
+- The **current** value.
+- The **new** value.
+
+On submission, `update_employee_work_history()` reads each row and writes the new value to the Employee master, then appends an entry to the employee's `internal_work_history` table with the transfer date.
+
+<Tip>
+  You can add as many rows as needed. A single transfer can update department, branch, grade, and reporting manager simultaneously.
+</Tip>
+
+### Inter-company transfers
+
+When `new_company` differs from `company` and **Create New Employee Id** is checked:
+
+1. Frappe HR copies the existing Employee record.
+2. It applies the `transfer_details` to the copy.
+3. The new employee's `date_of_joining` is set to the `transfer_date` and their `company` is updated to `new_company`.
+4. If the old employee has a linked `user_id` and the transfer details do not explicitly change it, the user ID is moved to the new employee record.
+5. The original employee is marked as **Left** with `relieving_date` set to `transfer_date`.
+6. The new Employee ID is written to `new_employee_id` on the transfer document.
+
+<Warning>
+  If you created a new Employee ID and need to cancel the transfer, you must delete the new Employee record before the cancellation will succeed.
+</Warning>
+
+When **Create New Employee Id** is unchecked, the same employee record is updated in place — only the field values change.
+
+### Submission rules
+
+- The document cannot be submitted before the `transfer_date`. Attempting to do so raises a `DocstatusTransitionError`.
+- HR Users can create and submit transfers. HR Managers can also cancel and amend them.
+
+---
+
+## Employee Promotion
+
+### When to use
+
+Use Employee Promotion when an employee receives a higher designation, grade, or change in role. You can optionally record a CTC revision at the same time.
+
+### Creating a promotion
+
+Go to **HR > Employee Lifecycle > Employee Promotion > New**.
+
+| Field | Notes |
+|---|---|
+| `employee` | The employee being promoted (required). Must be an active employee. |
+| `promotion_date` | Effective date of the promotion (required). You cannot submit before this date. |
+| `company` | Fetched from the Employee master. |
+| `department` | Read-only; fetched from the Employee master. |
+| `salary_currency` | Read-only; fetched from the Employee master. |
+| `promotion_details` | Table of **Employee Property History** rows describing the changes (required). |
+| `current_ctc` | Pre-filled from the employee's `ctc` field. Required if `revised_ctc` is set. |
+| `revised_ctc` | The new CTC after promotion. Visible only when `current_ctc` is set. |
+
+### Promotion details table
+
+The `promotion_details` table works identically to the transfer details table — one row per field changing on the Employee master, each with a `fieldname`, `current` value, and `new` value.
+
+Common fields to change on promotion:
+
+| Employee field | Example |
+|---|---|
+| `designation` | Software Engineer → Senior Software Engineer |
+| `grade` | L2 → L3 |
+| `department` | Engineering → Engineering (same, or new) |
+| `branch` | Head Office |
+
+### What happens on submission
+
+1. Frappe HR validates that the `promotion_date` is not in the future.
+2. `update_employee_work_history()` applies each row in `promotion_details` to the Employee master and records the promotion date in `internal_work_history`.
+3. If `revised_ctc` is set, the employee's `ctc` field is updated to the revised value.
+4. The Employee record is saved.
+
+On cancellation, the original field values are restored and the employee's `ctc` reverts to `current_ctc`.
+
+### Submission rules
+
+- The document cannot be submitted before the `promotion_date`.
+- Only active employees can be promoted. Frappe HR calls `validate_active_employee()` on save.
+- HR Users can create and submit promotions. HR Managers can cancel and amend them.
+
+---
+
+## Employee property history
+
+Both doctypes share the **Employee Property History** child table. When you submit either document, the changes are also written to the `internal_work_history` table on the Employee master. This gives you a complete, date-stamped audit trail of every field that has ever changed for an employee.
+
+To view the history, open the Employee record and scroll to the **Work History** section. Each entry shows the date, the changed fields, and the document that triggered the change.
+
+<Note>
+  Changes are tracked at the doctype level (`track_changes = true`) on both Employee Transfer and Employee Promotion, so the Frappe audit trail also records who made the change and when.
+</Note>
+
+## Document naming
+
+| Doctype | Naming pattern |
+|---|---|
+| Employee Transfer | `HR-EMP-TRN-{YYYY}-{#####}` |
+| Employee Promotion | `HR-EMP-PRO-{YYYY}-{#####}` |
+
+Both doctypes are submittable and amendable.

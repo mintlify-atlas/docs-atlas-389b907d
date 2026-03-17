@@ -1,0 +1,135 @@
+---
+title: 'Local setup'
+description: 'Set up a Frappe HR development environment on your local machine using Frappe Bench.'
+keywords: ['frappe hr', 'local development', 'bench', 'install', 'developer setup']
+---
+
+This guide walks you through setting up a full Frappe HR development environment on your local machine using [Frappe Bench](https://github.com/frappe/bench).
+
+## Prerequisites
+
+Before you start, make sure you have the following installed:
+
+<AccordionGroup>
+  <Accordion title="Python 3.10+">
+    Frappe HR requires Python 3.10 or later (as specified in `pyproject.toml`). Verify your version:
+
+    ```bash
+    python3 --version
+    ```
+  </Accordion>
+  <Accordion title="Node.js 18+">
+    Frappe's frontend build pipeline requires Node.js 18 or later. The CI pipeline uses Node 24. Verify:
+
+    ```bash
+    node --version
+    ```
+  </Accordion>
+  <Accordion title="MariaDB">
+    Frappe uses MariaDB as its primary database. Install MariaDB 10.8 or later and ensure the server is running before you create a site.
+  </Accordion>
+  <Accordion title="Redis">
+    Frappe uses Redis for caching, queuing, and real-time updates. Install Redis and ensure it is reachable on `localhost`.
+  </Accordion>
+  <Accordion title="Frappe Bench">
+    Bench is the CLI tool that manages Frappe apps and sites. Follow the official [installation steps](https://frappeframework.com/docs/user/en/installation) to install it before continuing.
+  </Accordion>
+</AccordionGroup>
+
+## Setup steps
+
+<Steps>
+  <Step title="Install and start bench">
+    Follow the [Frappe Bench installation guide](https://frappeframework.com/docs/user/en/installation) to initialise a new bench. Once installed, start the development server and keep it running in a terminal window:
+
+    ```bash
+    bench start
+    ```
+
+    <Note>
+      Keep this terminal open. All subsequent commands run in a **separate** terminal window.
+    </Note>
+  </Step>
+
+  <Step title="Create a new site">
+    Create a new Frappe site named `hrms.localhost`:
+
+    ```bash
+    bench new-site hrms.localhost
+    ```
+
+    You will be prompted to set the administrator password for the site.
+  </Step>
+
+  <Step title="Get ERPNext">
+    Frappe HR depends on ERPNext. Fetch it into your bench:
+
+    ```bash
+    bench get-app erpnext
+    ```
+  </Step>
+
+  <Step title="Get Frappe HR">
+    Fetch the Frappe HR app:
+
+    ```bash
+    bench get-app hrms
+    ```
+
+    This clones the latest `develop` branch of [github.com/frappe/hrms](https://github.com/frappe/hrms) into your bench's `apps/` directory.
+  </Step>
+
+  <Step title="Install Frappe HR on your site">
+    Install the `hrms` app on the site you created:
+
+    ```bash
+    bench --site hrms.localhost install-app hrms
+    ```
+
+    This runs database migrations, loads fixtures, and registers all hooks.
+  </Step>
+
+  <Step title="Add the site to your hosts file">
+    Map `hrms.localhost` to `127.0.0.1` so your browser can resolve it:
+
+    ```bash
+    bench --site hrms.localhost add-to-hosts
+    ```
+  </Step>
+
+  <Step title="Open Frappe HR">
+    Navigate to `http://hrms.localhost:8080` in your browser. Log in with:
+
+    - **Username:** `Administrator`
+    - **Password:** the password you set during `bench new-site`
+  </Step>
+</Steps>
+
+## Running the development server
+
+To start all Frappe processes (web server, workers, scheduler, and file watcher), run:
+
+```bash
+bench start
+```
+
+This uses `honcho` to run the `Procfile`. You will see interleaved log output from each process. Press `Ctrl+C` to stop.
+
+<Tip>
+  To enable developer mode (auto-reload on Python changes and access to the Desk's developer tools), run:
+
+  ```bash
+  bench --site hrms.localhost set-config developer_mode 1
+  bench --site hrms.localhost clear-cache
+  ```
+</Tip>
+
+## Running tests
+
+Run the full Frappe HR test suite against your site:
+
+```bash
+bench --site hrms.localhost run-tests --app hrms
+```
+
+See the [Contributing guide](/developer/contributing) for more detail on running tests and submitting changes.

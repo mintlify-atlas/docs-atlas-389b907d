@@ -1,0 +1,161 @@
+---
+title: "Employee advances"
+description: "Request, disburse, and reconcile employee advances against expense claims."
+keywords: ["employee advance", "advance disbursement", "expense reconciliation", "return advance", "unclaimed amount"]
+---
+
+An Employee Advance lets you give an employee funds before they incur a cost — for example, before a business trip. Once the employee returns and submits expenses, they link the advance to their Expense Claim so the disbursed amount is deducted from the reimbursement owed.
+
+## Creating an Employee Advance
+
+<Steps>
+  <Step title="Open a new Employee Advance">
+    Go to **HR → Expense Claims → Employee Advance** and click **New**.
+  </Step>
+
+  <Step title="Fill in the required fields">
+    | Field | Description |
+    |---|---|
+    | `employee` | The employee requesting the advance |
+    | `posting_date` | Date of the advance request (defaults to today) |
+    | `purpose` | Brief description of why the advance is needed (required) |
+    | `advance_amount` | The amount requested |
+    | `currency` | Defaults from the employee's salary currency |
+    | `advance_account` | The GL account to debit; defaults from **Employee → Employee Advance Account** or **Company → Default Employee Advance Account** |
+    | `mode_of_payment` | Cash or bank mode used for disbursement |
+    | `repay_unclaimed_amount_from_salary` | Check this to recover any unclaimed balance through salary deduction |
+
+    The `pending_amount` field is read-only and shows the total outstanding (unpaid) advance balance across all previous advances for this employee.
+  </Step>
+
+  <Step title="Save and submit">
+    Save the document, then click **Submit**. Submission validates that `advance_account` is set and that the account type is **Receivable**. The account currency must also match the advance currency.
+
+    After submission the status moves to **Unpaid**.
+  </Step>
+</Steps>
+
+<Note>
+  The advance account must be of type **Receivable** in the Chart of Accounts. If the advance currency differs from the company currency, you must set an advance account with the matching account currency explicitly — the company default (which uses company currency) will not be accepted.
+</Note>
+
+## Disbursing the advance
+
+Once the Employee Advance is submitted, you disburse the funds via a Journal Entry or Payment Entry.
+
+<Tabs>
+  <Tab title="Journal Entry (default)">
+    Click the **Create Journal Entry** button on the submitted Employee Advance. Frappe HR pre-fills a Bank Entry with:
+
+    - **Debit**: `advance_account` for the `advance_amount` (party: Employee)
+    - **Credit**: the default bank/cash account for the company
+
+    Submit the Journal Entry. The advance `paid_amount` updates automatically and the status changes to **Paid**.
+  </Tab>
+
+  <Tab title="Payment Entry">
+    If **Accounts Settings → Make Payment via Journal Entry** is disabled, you can create a Payment Entry instead. Set the party type to **Employee**, select the employee, and reference the Employee Advance in the **References** table.
+
+    After submitting the Payment Entry, the advance `paid_amount` is updated and the status moves to **Paid**.
+  </Tab>
+</Tabs>
+
+## Employee Advance statuses
+
+| Status | Meaning |
+|---|---|
+| Draft | Document saved but not submitted |
+| Unpaid | Submitted; disbursement not yet made |
+| Paid | Full advance amount has been disbursed |
+| Claimed | Full paid amount has been applied to an approved Expense Claim |
+| Returned | Full paid amount has been returned to the company |
+| Partly Claimed and Returned | A combination of claimed and returned amounts equals the paid amount |
+| Cancelled | Document was cancelled |
+
+## Linking an advance to an Expense Claim
+
+When an employee submits an Expense Claim after receiving an advance, they add the advance to the **Advance Payments** section to reduce the net amount to be reimbursed.
+
+<Steps>
+  <Step title="Open a new or existing Expense Claim">
+    Navigate to **HR → Expense Claims → Expense Claim** and open the claim for the same employee.
+  </Step>
+
+  <Step title="Add advance rows">
+    In the **Advance Payments** section, click **Get Advances** or add rows manually. Each row shows:
+
+    | Field | Description |
+    |---|---|
+    | `employee_advance` | Link to the Employee Advance document |
+    | `advance_paid` | Total amount disbursed against the advance |
+    | `unclaimed_amount` | Remaining balance not yet applied to any claim |
+    | `allocated_amount` | Amount you are applying from this advance to the current claim |
+    | `return_amount` | Amount already returned to the company (read-only) |
+
+    The `allocated_amount` cannot exceed `unclaimed_amount - return_amount`.
+  </Step>
+
+  <Step title="Verify the grand total">
+    The `grand_total` is recalculated as:
+
+    ```
+    grand_total = total_sanctioned_amount + total_taxes_and_charges - total_advance_amount
+    ```
+
+    A `grand_total` of zero means the advance covers the entire claim; no further payment to the employee is required.
+  </Step>
+
+  <Step title="Submit the Expense Claim">
+    After the approver sets `approval_status` to **Approved** and the claim is submitted, the `claimed_amount` on each linked Employee Advance is updated automatically. The advance status changes to **Claimed**, **Partly Claimed and Returned**, or remains **Paid** depending on the remaining balance.
+  </Step>
+</Steps>
+
+<Tip>
+  You can also create an Expense Claim directly from the Employee Advance document using the **Create Expense Claim** button. This pre-populates the employee, company, currency, and advance rows.
+</Tip>
+
+## Returning an unused advance
+
+If the employee did not spend the full advance, the unused balance must be returned to the company.
+
+<Steps>
+  <Step title="Click Return">
+    On the submitted and paid Employee Advance, click the **Return** button. Frappe HR opens a pre-filled Journal Entry (or Cash/Bank Entry depending on the mode of payment) with:
+
+    - **Credit**: `advance_account` (party: Employee) for the return amount
+    - **Debit**: bank/cash account for the return amount
+  </Step>
+
+  <Step title="Set the return amount">
+    Adjust the `return_amount` in the Journal Entry if the employee is only returning a partial amount, then submit.
+  </Step>
+
+  <Step title="Verify the advance status">
+    After the return Journal Entry is submitted, `return_amount` is updated on the Employee Advance and the status is recalculated:
+
+    - If the full paid amount is returned: **Returned**
+    - If a portion is claimed and the rest returned: **Partly Claimed and Returned**
+  </Step>
+</Steps>
+
+### Recovering via salary
+
+If the employee cannot return the cash, you can instead recover the unclaimed balance through salary. Check **Repay Unclaimed Amount from Salary** on the Employee Advance, then use the **Create Return Through Additional Salary** button to generate an Additional Salary entry with a negative amount. This deducts the balance from the employee's next payroll run.
+
+<Warning>
+  The return amount cannot exceed the unclaimed amount (`paid_amount - claimed_amount`). Attempting to record a return greater than the unclaimed balance will raise a validation error.
+</Warning>
+
+## Reconciliation summary
+
+The Employee Advance document tracks all amounts in one place:
+
+| Field | What it tracks |
+|---|---|
+| `advance_amount` | Amount originally requested |
+| `paid_amount` | Amount actually disbursed (updated from GL entries) |
+| `claimed_amount` | Amount applied to approved Expense Claims |
+| `return_amount` | Amount returned to the company |
+| `pending_amount` | Total outstanding balance across all unpaid advances for this employee |
+
+An advance is fully reconciled when `claimed_amount + return_amount = paid_amount`.

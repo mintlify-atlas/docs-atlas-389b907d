@@ -1,0 +1,73 @@
+---
+title: "Performance management"
+description: "Run structured appraisal cycles, set KRA-aligned goals, and collect 360-degree feedback entirely within Frappe HR."
+keywords: ["performance management", "appraisal", "KRA", "goals", "feedback", "frappe hr"]
+---
+
+Frappe HR's performance management module lets you run end-to-end review processes — from defining what employees are measured on through collecting peer and manager feedback to generating a final score. All data lives in a single system alongside payroll, leave, and employee records.
+
+## Key concepts
+
+| Concept | What it is |
+|---|---|
+| **Appraisal Template** | A reusable blueprint that lists KRAs (with weightages) and rating criteria for a given role or designation. |
+| **Appraisal Cycle** | A time-boxed review period (e.g. H1 2025). One cycle contains all appraisals for a group of employees. |
+| **Appraisee** | A row in the Appraisal Cycle that links an employee to their assigned Appraisal Template. |
+| **Appraisal** | The individual review document for one employee in one cycle. Holds goal scores, self-appraisal ratings, feedback scores, and a final score. |
+| **KRA** | A Key Result Area — a named area of responsibility (e.g. "Customer Satisfaction") against which goals are tracked. |
+| **Goal** | A specific, measurable objective owned by an employee. Goals link to a KRA and an Appraisal Cycle and carry a `progress` percentage. |
+| **Employee Performance Feedback** | A submitted feedback document authored by a reviewer (manager or peer) for a specific appraisal. |
+| **Employee Feedback Criteria** | A named dimension used to rate employees in feedback and self-appraisal (e.g. "Communication", "Ownership"). |
+
+## How everything fits together
+
+```
+Designation  ──────────────────► Appraisal Template
+                                       │
+                            KRAs + Weightages
+                            Rating Criteria
+                                       │
+                                       ▼
+Appraisal Cycle  ──► Appraisees ──► Appraisals (one per employee)
+       │                                   │
+       │                     ┌─────────────┼──────────────────┐
+       │                     ▼             ▼                  ▼
+       │               Goal Score    Self Appraisal     Feedback Score
+       │               (from Goals   (self_ratings      (avg of submitted
+       │                & KRAs)       table)             Feedback docs)
+       │                     └─────────────┼──────────────────┘
+       │                                   ▼
+       └─────────────────────────────► Final Score
+```
+
+The **Final Score** on each Appraisal is computed as the average of the Goal Score, the average Feedback Score, and the Self Appraisal Score — or by a custom Python formula you configure on the cycle.
+
+## Sub-sections
+
+<CardGroup cols={2}>
+  <Card title="Appraisal cycles" icon="rotate" href="/performance/appraisal-cycles">
+    Create templates and cycles, add appraisees, generate appraisals, and close a cycle.
+  </Card>
+  <Card title="Goals and KRAs" icon="bullseye-arrow" href="/performance/goals-kras">
+    Define Key Result Areas, set employee goals, track progress, and feed scores into appraisals.
+  </Card>
+  <Card title="Feedback" icon="comments" href="/performance/feedback">
+    Collect 360-degree feedback, configure rating criteria, and view feedback history.
+  </Card>
+  <Card title="Scoring and formulas" icon="calculator" href="/performance/appraisal-cycles#final-score-formula">
+    Understand the default average formula or write a custom final score expression.
+  </Card>
+</CardGroup>
+
+## Roles and permissions
+
+| Role | What they can do |
+|---|---|
+| **HR Manager** | Full create, edit, delete, and submit access across all performance doctypes. |
+| **HR User** | Create and edit Appraisal Cycles, Appraisal Templates, Appraisals, and KRAs. Cannot delete. |
+| **Employee** | Read their own Appraisals; create and submit their own Goals; submit Employee Performance Feedback for others. |
+| **System Manager** | Full access including amend and cancel. |
+
+<Note>
+  Employees cannot submit feedback on themselves. The system blocks submissions where `reviewer == employee` and redirects to the Self Appraisal tab on the Appraisal document instead.
+</Note>

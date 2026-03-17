@@ -1,0 +1,155 @@
+---
+title: "Feedback"
+description: "Collect 360-degree performance feedback, configure rating criteria, run self-appraisals, and view feedback history inside Frappe HR."
+keywords: ["performance feedback", "360 degree feedback", "self appraisal", "feedback criteria", "feedback rating", "frappe hr"]
+---
+
+Frappe HR separates feedback into two sources: **Employee Performance Feedback** (written by a reviewer — a manager or peer) and **Self Appraisal** (written by the employee on the Appraisal document itself). Both use the same rating criteria and weightage system and both contribute to the final appraisal score.
+
+## Setting up feedback criteria
+
+Feedback criteria are the dimensions on which employees are rated. Examples: "Communication", "Problem Solving", "Ownership", "Technical Skill".
+
+### Creating a criterion
+
+Go to **HR > Performance > Employee Feedback Criteria > New**.
+
+| Field | Description |
+|---|---|
+| **Criteria** | A unique, human-readable name for the dimension. Used to name the document. |
+
+Save. The criterion is now available as a lookup in Appraisal Templates.
+
+### Adding criteria to an Appraisal Template
+
+Criteria are assigned weightages in the **Rating Criteria** table on the Appraisal Template:
+
+1. Open the relevant **Appraisal Template**.
+2. In the **Rating Criteria** table, add one row per criterion.
+3. For each row, select the **Criteria** and set a **Weightage (%)**.
+4. All rows must total 100% before you can save.
+
+When an Appraisal is created, these criteria and weightages are copied into the Appraisal's `self_ratings` table. When a reviewer creates an Employee Performance Feedback document, clicking **Set Feedback Criteria** copies the same list from the template into the feedback's `feedback_ratings` table.
+
+---
+
+## 360-degree feedback process
+
+Frappe HR's feedback model supports multi-reviewer feedback. Any employee with the **Employee** role can submit a feedback document for a colleague — there is no restriction to manager-only reviewers.
+
+### Submitting feedback
+
+<Steps>
+  <Step title="Open the Appraisal">
+    Navigate to the Appraisal document for the employee you want to give feedback on. Switch to the **Feedback** tab.
+  </Step>
+  <Step title="Add feedback">
+    Click **Add Feedback**. A new Employee Performance Feedback document opens pre-filled with the employee, the appraisal reference, and the current date and time in `added_on`.
+  </Step>
+  <Step title="Set the reviewer">
+    The **Reviewer** field is auto-populated with the employee record linked to the logged-in user's account. You can override this if submitting on behalf of someone else.
+  </Step>
+  <Step title="Load feedback criteria">
+    Click **Set Feedback Criteria**. The `feedback_ratings` table is populated with the criteria and weightages from the employee's Appraisal Template.
+  </Step>
+  <Step title="Rate each criterion">
+    For each row in the **Feedback Ratings** table, set a **Rating** (1–5 stars). The `total_score` recalculates as the weighted sum: `rating × 5 × (per_weightage / 100)`.
+  </Step>
+  <Step title="Write feedback">
+    Switch to the **Feedback** tab and write your comments in the rich-text editor. This field is required.
+  </Step>
+  <Step title="Submit">
+    Click **Submit**. Submission is irreversible. On submit, the Appraisal's `avg_feedback_score` updates automatically. Cancel the feedback document first if you need to revise it.
+  </Step>
+</Steps>
+
+<Warning>
+  An employee cannot submit feedback on themselves. If the **Reviewer** and the **For Employee** fields match, the system throws a validation error and directs the user to the Self Appraisal tab on the Appraisal document instead.
+</Warning>
+
+### Employee Performance Feedback fields
+
+| Field | Description |
+|---|---|
+| **For Employee** | The employee being reviewed. |
+| **Reviewer** | The employee giving the feedback. Must be different from **For Employee**. |
+| **Appraisal** | The Appraisal document this feedback belongs to. The `appraisal_cycle` is fetched automatically. |
+| **Added On** | Timestamp of when the feedback was created. Defaults to now. |
+| **Feedback Ratings** | Table of criteria rows, each with a `criteria`, `per_weightage`, and `rating` (1–5 stars). |
+| **Total Score** | Read-only. Weighted sum of all rating rows, scaled to 5: `Σ(rating × 5 × per_weightage / 100)`. |
+| **Feedback** | Rich-text field for written comments. Required. |
+
+---
+
+## Self-appraisal
+
+Self-appraisal lives directly on the Appraisal document under the **Self Appraisal** tab. It uses the same criteria and weightages as peer feedback.
+
+### Completing a self-appraisal
+
+<Steps>
+  <Step title="Open your Appraisal">
+    Go to **HR > Performance > Appraisal** and open your current appraisal record.
+  </Step>
+  <Step title="Switch to Self Appraisal tab">
+    Click the **Self Appraisal** tab. The **Ratings** section shows one row per criterion from your Appraisal Template.
+  </Step>
+  <Step title="Rate each criterion">
+    For each row in the **Ratings** table, select a star rating (1–5). The `self_score` field recalculates on save using the same weighted formula as peer feedback: `Σ(rating × 5 × per_weightage / 100)`.
+  </Step>
+  <Step title="Write reflections">
+    In the **Reflections** text editor, write a summary of your contributions, challenges, and growth during the cycle period.
+  </Step>
+  <Step title="Save">
+    Save the Appraisal. The `self_score` is recorded and contributes to the `final_score` calculation.
+  </Step>
+</Steps>
+
+<Note>
+  Self-appraisal scores are factored into the final score alongside goal scores and average peer/manager feedback scores. In the default formula, all three components are weighted equally.
+</Note>
+
+---
+
+## Viewing feedback history
+
+The **Feedback** tab on an Appraisal document shows a full history of all submitted Employee Performance Feedback documents for that employee in that cycle. The history includes:
+
+- Reviewer name and designation
+- Date the feedback was added (`added_on`)
+- Total score given by that reviewer
+- A distribution showing what percentage of reviewers gave each star rating (1–5)
+- The average feedback score across all submitted feedback
+
+The history is fetched by the `get_feedback_history` server function, which queries all submitted (`docstatus = 1`) feedback documents linked to the appraisal, ordered by `added_on` descending.
+
+---
+
+## How feedback scores feed into the final score
+
+<Steps>
+  <Step title="Per-feedback total score">
+    Each submitted Employee Performance Feedback document has a `total_score` computed as: `Σ(rating × 5 × per_weightage / 100)`. This produces a value on a 0–5 scale.
+  </Step>
+  <Step title="Average feedback score">
+    The Appraisal's `avg_feedback_score` is the average `total_score` across all submitted feedback documents linked to that appraisal. This updates automatically each time a feedback document is submitted or cancelled.
+  </Step>
+  <Step title="Final score">
+    By default: `final_score = (goal_score + avg_feedback_score + self_score) / 3`. If the cycle uses a custom formula, the `average_feedback_score` variable holds this value.
+  </Step>
+</Steps>
+
+<Tip>
+  To increase the weight of peer feedback relative to self-appraisal or goal scores, enable **Calculate Final Score based on Formula** on the Appraisal Cycle and write a custom expression such as `(goal_score * 0.4) + (average_feedback_score * 0.4) + (self_appraisal_score * 0.2)`.
+</Tip>
+
+---
+
+## Feedback permissions summary
+
+| Action | Employee | HR User | HR Manager | System Manager |
+|---|---|---|---|---|
+| Create and submit feedback on others | Yes | Read only | Yes | Yes |
+| Cancel own feedback | Yes | No | Yes | Yes |
+| View feedback history on an Appraisal | Yes (own) | Yes | Yes | Yes |
+| Manage Feedback Criteria | No | Yes | Yes | Yes |

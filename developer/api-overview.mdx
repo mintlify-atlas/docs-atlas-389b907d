@@ -1,0 +1,155 @@
+---
+title: 'API overview'
+description: 'How Frappe HR exposes APIs: auto-generated DocType endpoints, whitelisted Python methods, and the specific modules in hrms/api/.'
+keywords: ['frappe hr', 'api', 'rest', 'whitelist', 'oauth', 'roster', 'system settings']
+---
+
+Frappe HR exposes two categories of API surface: **auto-generated DocType REST endpoints** provided by the Frappe Framework, and **custom whitelisted methods** defined in `hrms/api/`.
+
+## Auto-generated DocType APIs
+
+The Frappe Framework generates a full CRUD REST API for every DocType automatically. No code is required. Every Frappe HR DocType is immediately available under:
+
+```
+/api/resource/{DocType Name}
+```
+
+For example:
+
+| Resource | Endpoint |
+|----------|----------|
+| Leave Applications | `/api/resource/Leave Application` |
+| Salary Slips | `/api/resource/Salary Slip` |
+| Employees | `/api/resource/Employee` |
+| Expense Claims | `/api/resource/Expense Claim` |
+| Payroll Entries | `/api/resource/Payroll Entry` |
+
+See the [REST API guide](/developer/rest-api) for authentication methods and complete request/response examples.
+
+## Whitelisted methods
+
+For logic that does not map to a single DocType's CRUD operations, Frappe HR uses the `@frappe.whitelist()` decorator to expose Python functions as HTTP endpoints:
+
+```python
+@frappe.whitelist()
+def my_function(param: str) -> dict:
+    ...
+```
+
+The decorated function is callable at:
+
+```
+GET /api/method/hrms.path.to.module.my_function
+```
+
+POST requests work the same way — use POST when your function modifies state.
+
+## Authentication
+
+<Tabs>
+  <Tab title="Session token">
+    Log in via `POST /api/method/login` to receive a session cookie. Include the cookie on all subsequent requests. This is the approach the Frappe Desk (browser UI) uses.
+
+    ```bash
+    curl -X POST https://your-site/api/method/login \
+      -d '{"usr": "Administrator", "pwd": "admin"}' \
+      -H 'Content-Type: application/json' \
+      -c cookies.txt
+    ```
+  </Tab>
+  <Tab title="API key + secret">
+    Generate an API key and secret in your User settings in Frappe Desk. Pass them as a header on every request:
+
+    ```bash
+    curl https://your-site/api/resource/Employee \
+      -H 'Authorization: token api_key:api_secret'
+    ```
+  </Tab>
+</Tabs>
+
+## The `hrms/api/` modules
+
+Frappe HR ships three custom API modules:
+
+<CardGroup cols={3}>
+  <Card title="hrms.api.oauth" icon="lock">
+    Returns available OAuth2 social login providers for the HRMS frontend login page.
+  </Card>
+  <Card title="hrms.api.roster" icon="calendar">
+    Provides all server-side logic for the shift roster view: fetching events, creating and deleting schedule assignments, and swapping shifts between employees.
+  </Card>
+  <Card title="hrms.api.system_settings" icon="gear">
+    Exposes a single system setting (whether username/password login is disabled) needed by the frontend before a user has authenticated.
+  </Card>
+</CardGroup>
+
+### `hrms.api.oauth`
+
+**`GET /api/method/hrms.api.oauth.oauth_providers`** — public endpoint (no authentication required)
+
+Returns a list of configured social login providers. Each entry includes the provider name, OAuth2 authorization URL (with `/hrms` as the redirect), and an optional icon.
+
+```python
+@frappe.whitelist(allow_guest=True)
+def oauth_providers():
+    out = []
+    providers = frappe.get_all(
+        "Social Login Key",
+        filters={"enable_social_login": 1},
+        fields=["name", "client_id", "base_url", "provider_name", "icon"],
+        order_by="name",
+    )
+    for provider in providers:
+        client_secret = get_decrypted_password("Social Login Key", provider.name, "client_secret")
+        if not client_secret:
+            continue
+        if provider.client_id and provider.base_url and get_oauth_keys(provider.name):
+            out.append({
+                "name": provider.name,
+                "provider_name": provider.provider_name,
+                "auth_url": get_oauth2_authorize_url(provider.name, "/hrms"),
+                "icon": provider.icon,
+            })
+    return out
+```
+
+### `hrms.api.roster`
+
+All roster endpoints require authentication. Key methods:
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `get_default_company` | `GET /api/method/hrms.api.roster.get_default_company` | Returns the user's default company |
+| `get_events` | `GET /api/method/hrms.api.roster.get_events` | Returns holidays, leaves, and shifts for a date range |
+| `create_shift_schedule_assignment` | `POST /api/method/hrms.api.roster.create_shift_schedule_assignment` | Creates a recurring shift schedule |
+| `delete_shift_schedule_assignment` | `POST /api/method/hrms.api.roster.delete_shift_schedule_assignment` | Cancels and deletes a shift assignment |
+| `swap_shift` | `POST /api/method/hrms.api.roster.swap_shift` | Swaps shifts between two employees |
+| `break_shift` | `POST /api/method/hrms.api.roster.break_shift` | Splits a shift assignment at a given date |
+| `insert_shift` | `POST /api/method/hrms.api.roster.insert_shift` | Inserts a shift, merging adjacent assignments where possible |
+
+**`get_events` parameters:**
+
+```python
+@frappe.whitelist()
+def get_events(
+    month_start: str,
+    month_end: str,
+    employee_filters: dict[str, str],
+    shift_filters: dict[str, str],
+) -> dict[str, list[dict]]:
+    ...
+```
+
+Returns a dictionary keyed by employee name. Each value is a list of event objects (holidays, approved leaves, and shift assignments) for the requested month.
+
+### `hrms.api.system_settings`
+
+**`GET /api/method/hrms.api.system_settings.get_user_pass_login_disabled`** — public endpoint
+
+Returns `1` if username/password login is disabled system-wide, `0` otherwise. The frontend calls this before rendering the login form to decide whether to show the password field.
+
+```python
+@frappe.whitelist(allow_guest=True)
+def get_user_pass_login_disabled():
+    return frappe.get_system_settings("disable_user_pass_login")
+```

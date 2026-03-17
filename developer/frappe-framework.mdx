@@ -1,0 +1,176 @@
+---
+title: 'Frappe Framework concepts'
+description: 'Key Frappe Framework concepts every Frappe HR developer needs to understand: DocTypes, REST API, permissions, scheduled tasks, and Jinja templates.'
+keywords: ['frappe framework', 'doctype', 'rest api', 'permissions', 'scheduler', 'jinja']
+---
+
+Frappe HR is built on top of the [Frappe Framework](https://github.com/frappe/frappe), a full-stack Python and JavaScript web framework. You do not need to understand every Frappe concept to contribute to Frappe HR, but the topics below come up constantly.
+
+## DocType model
+
+A **DocType** is the fundamental unit of Frappe. Every feature — every leave application, salary slip, or employee record — is a DocType. A DocType defines:
+
+- The **database table schema** (fields and their types)
+- The **form layout** rendered in the browser
+- The **controller class** that holds server-side logic
+- The **permissions** that control who can read, write, submit, or cancel documents
+
+Because the framework generates the database table and the UI from the same JSON definition, adding a new field to a DocType requires no manual SQL or HTML — only a `bench migrate`.
+
+Frappe HR DocTypes live in two main locations:
+
+- `hrms/hr/doctype/` — HR module (leaves, attendance, appraisals, recruitment, …)
+- `hrms/payroll/doctype/` — Payroll module (salary structures, salary slips, payroll entries, …)
+
+### DocType lifecycle hooks
+
+Every DocType controller can define methods that Frappe calls at specific points in a document's life:
+
+| Method | When it runs |
+|--------|--------------|
+| `validate` | Before save (draft or amendment) |
+| `before_save` | Just before writing to the database |
+| `on_update` | After writing to the database |
+| `before_submit` | Before setting `docstatus = 1` |
+| `on_submit` | After submission |
+| `on_cancel` | After cancellation |
+| `on_trash` | Before deletion |
+
+```python
+class LeaveApplication(Document):
+    def validate(self):
+        self.validate_dates()
+        self.validate_balance_leaves()
+
+    def on_submit(self):
+        self.create_leave_ledger_entry("Grant")
+```
+
+## Auto-generated REST API
+
+Every DocType automatically gets a full set of REST endpoints under `/api/resource/{DocType}`. You do not write these routes yourself — the framework provides them.
+
+| Operation | Method | Path |
+|-----------|--------|------|
+| List documents | `GET` | `/api/resource/Leave Application` |
+| Get one document | `GET` | `/api/resource/Leave Application/{name}` |
+| Create document | `POST` | `/api/resource/Leave Application` |
+| Update document | `PUT` | `/api/resource/Leave Application/{name}` |
+| Delete document | `DELETE` | `/api/resource/Leave Application/{name}` |
+
+See the [REST API guide](/developer/rest-api) for request and response examples.
+
+## Whitelisted methods
+
+For custom server-side logic that does not map to a DocType CRUD operation, you expose Python functions using the `@frappe.whitelist()` decorator. The framework registers them at `/api/method/{dotted.python.path}`.
+
+```python
+@frappe.whitelist()
+def get_default_company() -> str:
+    return frappe.defaults.get_user_default("Company")
+```
+
+This function is then callable at:
+
+```
+GET /api/method/hrms.api.roster.get_default_company
+```
+
+Pass `allow_guest=True` to the decorator to allow unauthenticated access:
+
+```python
+@frappe.whitelist(allow_guest=True)
+def oauth_providers():
+    ...
+```
+
+## Role-based permissions
+
+Frappe uses a role-based access control (RBAC) system. Every DocType has a **Permissions** table that maps roles to allowed operations:
+
+| Permission | What it controls |
+|------------|------------------|
+| Read | View a document |
+| Write | Edit a document |
+| Create | Insert a new document |
+| Delete | Trash a document |
+| Submit | Set `docstatus = 1` |
+| Cancel | Set `docstatus = 2` |
+| Amend | Create an amended copy |
+
+Permissions are evaluated before every database operation. You can also add programmatic permission checks by implementing `has_permission` in the controller, or by registering a `permission_query_conditions` function in `hooks.py` to filter list views.
+
+Frappe HR registers a custom upload permission for the Employee DocType:
+
+```python
+has_upload_permission = {
+    "Employee": "erpnext.setup.doctype.employee.employee.has_upload_permission"
+}
+```
+
+## Scheduled tasks
+
+Frappe runs scheduled tasks using a Redis-backed worker queue (RQ). You register tasks in `hooks.py` under `scheduler_events`. The available cadences are:
+
+| Key | Frequency |
+|-----|-----------|
+| `all` | Every background worker tick (~1 min) |
+| `hourly` | Every hour |
+| `hourly_long` | Every hour (long-running worker) |
+| `daily` | Once per day |
+| `daily_long` | Once per day (long-running worker) |
+| `weekly` | Once per week |
+| `monthly` | Once per month |
+
+Frappe HR uses `daily` tasks for birthday and work anniversary reminders, and `daily_long` tasks for leave ledger processing:
+
+```python
+scheduler_events = {
+    "daily": [
+        "hrms.controllers.employee_reminders.send_birthday_reminders",
+        "hrms.controllers.employee_reminders.send_work_anniversary_reminders",
+        "hrms.hr.doctype.job_opening.job_opening.close_expired_job_openings",
+    ],
+    "daily_long": [
+        "hrms.hr.doctype.leave_ledger_entry.leave_ledger_entry.process_expired_allocation",
+        "hrms.hr.utils.allocate_earned_leaves",
+    ],
+}
+```
+
+## Jinja templates
+
+Frappe uses Jinja2 for server-rendered HTML (email templates, print formats, website pages). You can register custom Jinja globals in `hooks.py`:
+
+```python
+jinja = {
+    "methods": [
+        "hrms.utils.get_country",
+    ],
+}
+```
+
+After this registration, `get_country()` is available in any Jinja template used by the app.
+
+## Website generators
+
+A **website generator** automatically creates a public web page for each submitted document of a given DocType. Frappe HR uses this for job openings:
+
+```python
+website_generators = ["Job Opening"]
+```
+
+Each submitted `Job Opening` document gets a public URL at `/jobs/{job-opening-name}`, making it discoverable without logging in.
+
+## Route rules
+
+Frappe HR registers two client-side route rules to serve its Vue-based frontend:
+
+```python
+website_route_rules = [
+    {"from_route": "/hrms/<path:app_path>", "to_route": "hrms"},
+    {"from_route": "/hr/<path:app_path>", "to_route": "roster"},
+]
+```
+
+These rules rewrite all requests under `/hrms/` and `/hr/` to the appropriate Vue app, allowing the frontend router to handle navigation.

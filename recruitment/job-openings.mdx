@@ -1,0 +1,221 @@
+---
+title: "Job openings"
+description: "Plan headcount with Staffing Plans, raise Job Requisitions for internal approval, post Job Openings to your website, manage applicants, and track employee referrals."
+keywords: ["job opening", "staffing plan", "job requisition", "job applicant", "employee referral", "job opening template"]
+---
+
+## Staffing Plan
+
+A Staffing Plan authorises the number of positions and budget for each designation over a planning period. Job Openings validate against the active plan so you cannot hire beyond your approved headcount.
+
+### Creating a Staffing Plan
+
+<Steps>
+  <Step title="Open a new Staffing Plan">
+    Go to **HR > Recruitment > Staffing Plan** and create a new record. Give it a descriptive name (e.g. `Engineering Hiring Q1 2025`).
+  </Step>
+  <Step title="Set the period and scope">
+    Fill in `company`, an optional `department`, and the `from_date` / `to_date` for the plan period.
+  </Step>
+  <Step title="Add staffing details">
+    In the **Staffing Details** table, add one row per designation you plan to hire for. For each row set:
+    - `designation` — the role you are hiring for
+    - `vacancies` — number of new positions
+    - `estimated_cost_per_position` — expected annual cost
+
+    Frappe HR automatically fills `current_count` (active employees in that role), `current_openings` (existing open Job Openings for that designation), and `number_of_positions` (sum of vacancies and current count). `total_estimated_cost` is computed as `vacancies × estimated_cost_per_position`.
+  </Step>
+  <Step title="Import from Job Requisitions (optional)">
+    Click **Get Job Requisitions** to pull approved requisitions into the staffing details table automatically.
+  </Step>
+  <Step title="Submit the plan">
+    Submit the Staffing Plan to make it active. Only submitted plans gate Job Opening creation.
+  </Step>
+</Steps>
+
+<Note>
+  Only one submitted Staffing Plan can be active for a given designation and date range within a company. Attempting to create an overlapping plan raises a validation error. Parent company plans cascade to subsidiary companies — subsidiaries cannot exceed the parent's allocated vacancies.
+</Note>
+
+---
+
+## Job Requisition
+
+A Job Requisition is an internal request to open a new role. Use it to capture the need and get approval before advertising publicly.
+
+### Fields
+
+| Field | Description |
+|---|---|
+| `designation` | Role being requested |
+| `department` | Requesting department |
+| `no_of_positions` | Number of positions to fill |
+| `expected_compensation` | Expected compensation per position |
+| `requested_by` | Employee raising the request |
+| `posting_date` | Date the request was raised |
+| `expected_by` | Date by which the role should be filled |
+| `description` | Job description (auto-filled from the Designation if set) |
+| `reason_for_requesting` | Business justification |
+| `status` | **Pending**, **Open & Approved**, **Rejected**, **Filled**, **On Hold**, **Cancelled** |
+
+### Workflow
+
+1. An employee or HR User creates a Job Requisition with status **Pending**.
+2. HR reviews the request. Set status to **Open & Approved** to allow a Job Opening to be created, or **Rejected** to decline.
+3. When the linked Job Opening is closed (status set to **Closed**), the requisition status automatically changes to **Filled** and `completed_on` is set to today.
+
+<Tip>
+  The `time_to_fill` field is a read-only Duration field. It records how long the position took to fill once the Job Requisition is marked Filled.
+</Tip>
+
+---
+
+## Job Opening
+
+A Job Opening represents an advertised role. It can optionally be published to your Frappe website and will close automatically when the `closes_on` date passes.
+
+### Creating a Job Opening
+
+<Steps>
+  <Step title="Navigate to Job Opening">
+    Go to **HR > Recruitment > Job Opening** and create a new record. The document name is auto-generated in the format `HR-OPN-YYYY-####`.
+  </Step>
+  <Step title="Fill in the job details">
+    - `job_title` — the public-facing title (required)
+    - `designation` — linked Designation doctype (required)
+    - `company` — hiring company (required)
+    - `department` — optional department filter
+    - `employment_type` — e.g. Full-time, Contract
+    - `location` — linked to the Branch doctype
+    - `description` — full job description shown on the website
+  </Step>
+  <Step title="Set dates">
+    - `posted_on` — defaults to now
+    - `closes_on` — optional; the opening closes automatically after this date via a nightly scheduler job
+  </Step>
+  <Step title="Link to a Staffing Plan or Job Requisition">
+    If a Staffing Plan exists for the designation and company, Frappe HR auto-fills `staffing_plan` and `planned_vacancies` when you save. You can also link the Job Opening to a `job_requisition` manually; `vacancies` is then fetched from the requisition.
+
+    When you save, Frappe HR checks that the total of active employees plus existing open Job Openings does not exceed `number_of_positions` in the Staffing Plan. If it does, the save is blocked.
+  </Step>
+  <Step title="Publish to website (optional)">
+    Enable `publish` to make the opening visible on your public website. The `route` defaults to `/jobs/{company}/{job-title}`. You can set a custom `job_application_route` to point applicants to a custom Webform. Toggle `publish_salary_range` to display the `lower_range` / `upper_range` and `salary_per` fields publicly. Toggle `publish_applications_received` to show the total application count on the listing page.
+  </Step>
+  <Step title="Save and go live">
+    Save the record. If `publish` is enabled, the opening is immediately accessible at its route URL.
+  </Step>
+</Steps>
+
+### Status lifecycle
+
+| Status | Meaning |
+|---|---|
+| **Open** | Accepting applications |
+| **Closed** | No longer accepting applications; `closed_on` is set automatically |
+
+Closing a Job Opening that has a linked Job Requisition marks that requisition as **Filled**.
+
+<Warning>
+  Once a Job Opening is closed, the `closes_on` field is cleared and `closed_on` is recorded. Reopening the document clears `closed_on`. You cannot set a `closes_on` date that is before `posted_on`.
+</Warning>
+
+---
+
+## Job Opening Template
+
+Job Opening Templates let you reuse standard descriptions, department assignments, and employment types across multiple openings.
+
+### Template fields
+
+| Field | Description |
+|---|---|
+| `template_title` | Unique name for the template |
+| `department` | Default department for openings using this template |
+| `employment_type` | Default employment type |
+| `location` | Default location (Branch) |
+| `description` | Reusable job description |
+
+### Using a template
+
+When creating a Job Opening, select a `job_opening_template`. The template's `department`, `employment_type`, `location`, and `description` values are copied into the new opening. You can override any field after applying the template.
+
+<Tip>
+  Create one template per role family (e.g. *Senior Software Engineer*, *Account Executive*) so your job descriptions stay consistent and up to date.
+</Tip>
+
+---
+
+## Managing applicants
+
+### Applicant statuses
+
+Each Job Applicant has a `status` field:
+
+| Status | Meaning |
+|---|---|
+| **Open** | New or unreviewed application |
+| **Replied** | HR has responded to the applicant |
+| **Hold** | Application paused for review |
+| **Accepted** | Applicant has been selected |
+| **Rejected** | Applicant has been declined |
+
+Statuses are updated manually by HR Users, or automatically when an Interview or Job Offer changes (e.g. accepting a Job Offer sets the applicant to **Accepted**).
+
+### Source tracking
+
+Every Job Applicant has a `source` field linked to the **Job Applicant Source** doctype. Common sources include job boards, the company website, and employee referrals. When `source` is set to **Employee Referral**, the `source_name` field becomes visible and lets you identify the referring employee.
+
+### Applicant rating
+
+HR Users can set an `applicant_rating` (1–5 stars) on each applicant record to compare candidates at a glance in list view.
+
+---
+
+## Employee Referral
+
+Employees can refer candidates using the Employee Referral doctype. Referrals feed directly into the applicant pipeline and can trigger a referral bonus via Additional Salary.
+
+### Creating a referral
+
+<Steps>
+  <Step title="Create an Employee Referral">
+    Go to **HR > Recruitment > Employee Referral** and create a new record.
+  </Step>
+  <Step title="Fill in candidate details">
+    - `first_name` and `last_name` — candidate's name
+    - `email` — candidate's email address (must be unique across all referrals)
+    - `for_designation` — the role the candidate is being referred for
+    - `contact_no` — optional phone number
+    - `current_employer` and `current_job_title` — optional current role details
+    - `resume` — attach the candidate's CV
+    - `resume_link` — or link to an online CV
+    - `qualification_reason` — why the candidate is a good fit
+    - `work_references` — optional references
+  </Step>
+  <Step title="Identify the referrer">
+    Set `referrer` to the Employee submitting the referral. The `referrer_name` and `department` fields are auto-filled from the employee record.
+  </Step>
+  <Step title="Configure referral bonus eligibility">
+    `is_applicable_for_referral_bonus` defaults to enabled. When enabled, `referral_payment_status` is set to **Unpaid** automatically. This flag controls whether a referral bonus can be paid via Additional Salary once the candidate is hired.
+  </Step>
+  <Step title="Submit the referral">
+    Submit the Employee Referral document. The `status` is set to **Pending** on save and transitions to **In Process** when a Job Applicant is created from it.
+  </Step>
+  <Step title="Create a Job Applicant from the referral">
+    On the submitted referral, click **Create Job Applicant**. Frappe HR creates a new Job Applicant with `source` set to **Employee Referral**, `employee_referral` linked back to this record, and all contact details copied across. The referral status changes to **In Process**.
+  </Step>
+</Steps>
+
+### Referral status lifecycle
+
+| Status | Meaning |
+|---|---|
+| **Pending** | Referral submitted, not yet processed |
+| **In Process** | Job Applicant has been created |
+| **Accepted** | Candidate has been hired |
+| **Rejected** | Candidate was not hired |
+| **Cancelled** | Referral was discarded |
+
+### Paying the referral bonus
+
+Once the referred candidate is hired, HR can trigger a referral bonus by creating an Additional Salary record from the Employee Referral document. The Additional Salary links back to the referral via `ref_doctype` and `ref_docname`, and the `referral_payment_status` is updated to **Paid**.

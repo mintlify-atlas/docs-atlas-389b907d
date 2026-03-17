@@ -1,0 +1,96 @@
+---
+title: "Leave management on mobile"
+description: "Apply for leave, check your balance, view leave history, and approve or reject team requests from the Frappe HR mobile app."
+keywords: ["mobile leave", "leave application", "leave balance", "leave approval", "mobile app"]
+---
+
+The **Leaves & Holidays** section of the mobile app covers everything an employee needs for leave management — from checking balances to submitting applications — and gives managers a way to handle team approvals without opening a desktop.
+
+## Leave balance
+
+When you open the Leaves & Holidays tab, the leave balance panel loads at the top of the screen. Each allocated leave type appears as a card showing:
+
+- **Balance leaves** remaining out of total allocated leaves (e.g. `8/12`)
+- A semi-circle progress chart that fills proportionally to the remaining balance
+
+Leave types are fetched live from the server based on your active leave allocations for the current date. If you have no allocations, the panel shows an empty state.
+
+## Applying for leave
+
+<Steps>
+  <Step title="Open the Leaves & Holidays tab">
+    Tap **Leaves** in the bottom navigation bar, or use the **Request Leave** quick link on the home screen.
+  </Step>
+  <Step title="Tap Request a Leave">
+    Tap the **Request a Leave** button below the leave balance panel. This opens the leave application form.
+  </Step>
+  <Step title="Select a leave type">
+    Choose the leave type from the dropdown. The list is filtered to leave types you have active allocations for on the selected from date.
+  </Step>
+  <Step title="Set the dates">
+    Set **From Date** and **To Date**. The total leave days are calculated automatically, accounting for holidays and weekends based on your holiday list. Setting the From Date pre-fills the To Date with the same value.
+  </Step>
+  <Step title="Configure half-day (optional)">
+    Toggle **Half Day** if the leave covers only half of a working day. When enabled, a **Half Day Date** field appears with the date constrained to your selected date range.
+  </Step>
+  <Step title="Select a leave approver">
+    Choose from the list of approvers associated with your department. The app pre-fills the approver configured for your employee record.
+  </Step>
+  <Step title="Add a reason and attachments (optional)">
+    Enter a reason in the description field. Tap the attachment icon to upload supporting documents.
+  </Step>
+  <Step title="Submit the application">
+    Tap **Submit**. The leave application is saved and submitted for approval. Your approver receives a notification.
+  </Step>
+</Steps>
+
+<Note>
+  The **To Date** cannot be earlier than the **From Date**. The form validates this in real time and shows an inline error if the dates are inconsistent.
+</Note>
+
+## Viewing leave history
+
+Tap **View Leave History** on the Leaves & Holidays dashboard, or navigate to the leave list from the leave balance panel. The list view shows:
+
+| Field | Description |
+|---|---|
+| Leave type | Type of leave applied for |
+| From date / To date | Duration of the leave |
+| Total leave days | Number of working days deducted |
+| Status | Open, Approved, or Rejected |
+
+You can filter the list by **Status**, **Leave Type**, **Employee**, **Department**, **From Date**, and **To Date**.
+
+## Viewing and managing team leave requests (managers)
+
+If you are a leave approver for one or more employees, the list view includes a **Team Leaves** tab alongside **My Leaves**.
+
+The Team Leaves tab shows leave applications submitted by employees for whom you are the designated approver. Tap any application to open it.
+
+When you open a team member's leave application:
+
+- The form fields are read-only if you are not the designated approver for that record.
+- If you are the approver, you can **Approve** or **Reject** the application directly from the form.
+
+<Warning>
+  Approving or rejecting a leave application is immediate. The employee's leave balance updates as soon as the status changes.
+</Warning>
+
+## Leave notifications
+
+Frappe HR sends PWA notifications to keep both employees and approvers informed:
+
+- **Employees** receive a notification when their leave application is approved or rejected.
+- **Approvers** receive a notification when a new leave application is submitted for their review.
+
+Each notification links directly to the relevant leave application inside the app. Tap the notification to open it.
+
+To receive push notifications on your device, enable them from **Profile → Settings → Enable Push Notifications**.
+
+## Holidays
+
+The Leaves & Holidays dashboard also displays upcoming public holidays from your assigned holiday list. Holidays appear below your recent leave requests and are read-only.
+
+<Tip>
+  If the holidays section is empty, ask your HR administrator to assign a holiday list to your employee record or department.
+</Tip>

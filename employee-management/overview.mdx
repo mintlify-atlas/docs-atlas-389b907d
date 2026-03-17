@@ -1,0 +1,70 @@
+---
+title: "Employee management"
+description: "Manage the complete employee lifecycle in Frappe HR — from onboarding through transfers and promotions to exit."
+keywords: ["employee", "onboarding", "transfer", "promotion", "separation", "exit", "lifecycle"]
+---
+
+Frappe HR covers every stage of the employee lifecycle. From the moment a candidate accepts a job offer to the day they leave the organisation, dedicated doctypes track each transition, update the Employee master automatically, and keep an auditable history of all changes.
+
+## Employee lifecycle stages
+
+| Stage | Doctype | Triggered by |
+|---|---|---|
+| Hire | Employee Onboarding | Accepted Job Offer / Job Applicant |
+| Move | Employee Transfer | HR User or HR Manager |
+| Grow | Employee Promotion | HR User or HR Manager |
+| Separate | Employee Separation | HR Manager |
+| Interview | Exit Interview | HR Manager |
+| Settle | Full and Final Statement | HR Manager / System Manager |
+
+## Core doctypes
+
+**Employee** is the central record that every other doctype links to. The naming system (Naming Series, Employee Number, or Full Name) is configured in **HR Settings**. When you submit an Employee Onboarding, Transfer, or Promotion, Frappe HR updates the Employee master automatically and logs the change in the employee's internal work history.
+
+<CardGroup cols={2}>
+  <Card title="Onboarding" icon="user-check" href="/employee-management/onboarding">
+    Create onboarding templates, assign checklists to new hires, and track task completion before the employee record is created.
+  </Card>
+  <Card title="Transfers and promotions" icon="arrows-left-right" href="/employee-management/transfers-promotions">
+    Move employees between departments, branches, or companies and record revised compensation on promotion.
+  </Card>
+  <Card title="Exit management" icon="door-open" href="/employee-management/exit-management">
+    Run the separation checklist, conduct exit interviews, send questionnaires, and generate the Full and Final Statement.
+  </Card>
+  <Card title="Employee master" icon="id-card" href="/employee-management/overview">
+    Central employee record: personal details, employment details, approvers, work history, and attendance timeline.
+  </Card>
+</CardGroup>
+
+## How the lifecycle connects
+
+<Steps>
+  <Step title="Recruitment creates the applicant">
+    A Job Applicant is created during recruitment. When a Job Offer is accepted, both the Job Applicant and Job Offer status update to **Accepted** automatically.
+  </Step>
+  <Step title="Onboarding links to the offer">
+    An Employee Onboarding document references the Job Applicant and Job Offer. Submitting it creates tasks in a linked Project and begins the boarding checklist.
+  </Step>
+  <Step title="Employee record is created from onboarding">
+    Once all mandatory onboarding tasks are complete, you create the Employee record directly from the submitted onboarding document. The employee's `job_applicant` field is set so the link persists.
+  </Step>
+  <Step title="Transfers and promotions update the master">
+    Submitting an Employee Transfer or Employee Promotion rewrites the relevant fields on the Employee master and appends an entry to the employee's internal work history.
+  </Step>
+  <Step title="Separation and exit close the record">
+    An Employee Separation document runs the offboarding checklist. An Exit Interview captures the conversation and questionnaire response. A Full and Final Statement settles all payables, receivables, and asset returns before the employee status moves to **Left**.
+  </Step>
+</Steps>
+
+## Permissions summary
+
+| Role | Create | Submit | Cancel | Amend |
+|---|---|---|---|---|
+| HR User | Employee Transfer, Promotion | Yes | No | No |
+| HR Manager | All lifecycle doctypes | Yes | Yes | Yes |
+| System Manager | All lifecycle doctypes | Yes | Yes | Yes |
+| Employee | Read-only on own Transfer and Promotion | — | — | — |
+
+<Note>
+  The Employee Onboarding and Employee Separation doctypes are restricted to HR Manager and System Manager roles. HR Users can manage Transfers and Promotions.
+</Note>
