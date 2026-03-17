@@ -1,0 +1,150 @@
+{
+  "projectType": "saas",
+  "projectName": "Frappe HR",
+  "projectDescription": "Open source, modern HR and payroll software built on the Frappe Framework, covering the full employee lifecycle from onboarding to exit.",
+  "theme": "linden",
+  "primaryColor": "#141414",
+  "lightColor": "#7c7c7c",
+  "darkColor": "#c8c8c8",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Employee Management",
+            "pages": [
+              "employee-management/overview",
+              "employee-management/onboarding",
+              "employee-management/transfers-promotions",
+              "employee-management/exit-management"
+            ]
+          },
+          {
+            "group": "Leave & Attendance",
+            "pages": [
+              "leave-attendance/overview",
+              "leave-attendance/leave-types",
+              "leave-attendance/leave-policy",
+              "leave-attendance/attendance-tracking",
+              "leave-attendance/shifts"
+            ]
+          },
+          {
+            "group": "Payroll",
+            "pages": [
+              "payroll/overview",
+              "payroll/salary-structures",
+              "payroll/payroll-entry",
+              "payroll/salary-slip",
+              "payroll/taxation"
+            ]
+          },
+          {
+            "group": "Performance Management",
+            "pages": [
+              "performance/overview",
+              "performance/appraisal-cycles",
+              "performance/goals-kras",
+              "performance/feedback"
+            ]
+          },
+          {
+            "group": "Recruitment",
+            "pages": [
+              "recruitment/overview",
+              "recruitment/job-openings",
+              "recruitment/interviews",
+              "recruitment/job-offers"
+            ]
+          },
+          {
+            "group": "Expense Claims",
+            "pages": [
+              "expense-claims/overview",
+              "expense-claims/employee-advances",
+              "expense-claims/approval-workflow"
+            ]
+          },
+          {
+            "group": "Mobile App",
+            "pages": [
+              "mobile/overview",
+              "mobile/leave-management",
+              "mobile/attendance-checkin"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Developer Guide",
+        "groups": [
+          {
+            "group": "Setup",
+            "pages": [
+              "developer/local-setup",
+              "developer/docker-setup"
+            ]
+          },
+          {
+            "group": "Architecture",
+            "pages": [
+              "developer/architecture",
+              "developer/frappe-framework",
+              "developer/regional-overrides"
+            ]
+          },
+          {
+            "group": "API Reference",
+            "pages": [
+              "developer/api-overview",
+              "developer/rest-api"
+            ]
+          },
+          {
+            "group": "Contributing",
+            "pages": [
+              "developer/contributing",
+              "developer/issue-guidelines"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Employee Lifecycle Management (onboarding, transfers, promotions, exit interviews)",
+    "Leave and Attendance with geolocation check-in/check-out",
+    "Payroll & Taxation with salary structures and income tax slabs",
+    "Performance Management with appraisal cycles, goals, and KRAs",
+    "Recruitment module with job openings, interviews, and offers",
+    "Expense Claims and Employee Advances with multi-level approval",
+    "Shift Management and scheduling",
+    "Mobile PWA for on-the-go leave and attendance management",
+    "Regional overrides for country-specific payroll rules (India HRA, etc.)",
+    "ERPNext integration for seamless accounting"
+  ],
+  "publicApiSurface": [
+    "hrms.api.roster",
+    "hrms.api.oauth",
+    "hrms.api.system_settings",
+    "hrms.hr.doctype.leave_application",
+    "hrms.hr.doctype.attendance",
+    "hrms.hr.doctype.expense_claim",
+    "hrms.hr.doctype.employee_checkin",
+    "hrms.payroll.doctype.payroll_entry",
+    "hrms.payroll.doctype.salary_slip",
+    "hrms.payroll.doctype.salary_structure",
+    "hrms.hr.doctype.appraisal",
+    "hrms.hr.doctype.job_opening",
+    "hrms.hr.doctype.interview"
+  ]
+}
